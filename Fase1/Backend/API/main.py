@@ -2,6 +2,10 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from database import get_db_pool
 import logging
+from routes.sistema import router as system_router
+from routes.admin.admin import router as admin_router
+from routes.users.user import router as user_router
+from routes.companys.company import router as company_router
 
 # Configurar logging
 logging.basicConfig(level=logging.INFO)
@@ -18,6 +22,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+app.include_router(system_router)
+app.include_router(admin_router)
+app.include_router(user_router)
+app.include_router(company_router)
 
 # Evento de inicio de la aplicación para establecer el pool de conexiones
 @app.on_event("startup")
