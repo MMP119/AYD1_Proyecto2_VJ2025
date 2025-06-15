@@ -190,6 +190,12 @@ async def login_user(request: Request, data: Login):
                 hashed_password = result[7]
                 if not bcrypt.checkpw(data.Password.encode('utf-8'), hashed_password.encode('utf-8')):
                     raise HTTPException(status_code=400, detail="Usuario o contraseña incorrectos")
+                
+                #Verificar si la empresa está aprobada, si no; no puede iniciar sesión
+                if result[8] != "approved":
+                    raise HTTPException(status_code=400, detail="Empresa no aprobada, ponerse en contacto con el administrador")
+                
+                # Si la empresa está aprobada, retornar los datos                
                 return {
                     "status": "success", 
                     "message": "Inicio de sesión exitoso",
@@ -201,7 +207,7 @@ async def login_user(request: Request, data: Login):
                     "Phone": result[4],
                     "LineOfBusiness": result[5],
                     "Email": result[6],
-                    "state": result[8],
+                    "State": result[8],
                 }
             
             elif entidad == "Administrator":

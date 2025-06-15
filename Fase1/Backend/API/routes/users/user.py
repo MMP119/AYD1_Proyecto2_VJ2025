@@ -1,0 +1,180 @@
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
+from typing import List, Optional
+from datetime import datetime
+from database import get_db_pool
+import aiomysql
+
+router = APIRouter()
+
+async def get_conn(request: Request):
+    pool = await get_db_pool(request.app)
+    conn = await pool.acquire()
+    return pool, conn
+
+class CVCreate(BaseModel):
+    PathArchive: str
+
+class ApplicationCreate(BaseModel):
+    UserId: int
+    CVId: int
+
+
+@router.get("/jobs", response_model=List[dict]) # lista las ofertas activas
+async def list_jobs(request: Request):
+    """
+    Lista todas las ofertas activas mostrando únicamente:
+        - JobName (Nombre del puesto)
+        - CompanyName (Empresa que lo ofrece)
+        - Location (Ubicación)
+        - Salary (Sueldo ofrecido)
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute("""
+                SELECT 
+                    j.JobName,
+                    c.CompanyName,
+                    j.Location,
+                    j.Salary
+                FROM Job j
+                JOIN Company c ON j.CompanyId = c.CompanyId
+                WHERE j.State = 'active'
+            """)
+            return await cur.fetchall()
+    finally:
+        pool.release(conn)
+
+
+
+
+@router.get("/jobs/{JobId}", response_model=dict) # detalle de una oferta
+async def get_job(request: Request, JobId: int):
+    """
+    Devuelve detalle extendido de una oferta.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute("""
+                SELECT j.JobId, j.CompanyId, j.AreaId, a.AreaName, j.JobName,
+                    j.Location, j.Salary, j.TypeOfContract, j.WorkDay,
+                    j.Mode, j.Description, j.PublicationDate, j.State
+                FROM Job j
+                JOIN Area a ON j.AreaId = a.AreaId
+                WHERE j.JobId = %s
+            """, (JobId,))
+            job = await cur.fetchone()
+            if not job:
+                raise HTTPException(404, "Vacante no encontrada")
+            # Traer requerimientos
+            await cur.execute("""
+                SELECT MinimumEducation, YearsOfExperience, languages,
+                    MinimunAge, MaximunAge
+                FROM PositionRequirement
+                WHERE JobId = %s
+            """, (JobId,))
+            reqs = await cur.fetchone()
+            job["Requirements"] = reqs or {}
+            return job
+    finally:
+        pool.release(conn)
+
+
+
+@router.post("/users/{UserId}/cv", status_code=201, response_model=dict)# subir el cv
+async def upload_cv(request: Request, UserId: int, data: CVCreate):
+    """
+    Registra la ruta del CV subido por el usuario.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor() as cur:
+            await cur.execute(
+                "INSERT INTO CV (UserId, PathArchive) VALUES (%s, %s)",
+                (UserId, data.PathArchive)
+            )
+            await conn.commit()
+            cv_id = cur.lastrowid
+            return {
+                "CVId": cv_id,
+                "UserId": UserId,
+                "PathArchive": data.PathArchive,
+                "UploadDate": datetime.utcnow().isoformat()
+            }
+    finally:
+        pool.release(conn)
+
+
+
+@router.post("/jobs/{JobId}/applications", status_code=201, response_model=dict)
+async def apply_job(request: Request, JobId: int, data: ApplicationCreate):
+    """
+    Aplica a una oferta usando un CV existente.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor() as cur:
+            await cur.execute("""
+                INSERT INTO JobApplication
+                (UserId, JobId, CVId, ApplicationStatus)
+                VALUES (%s, %s, %s, %s)
+            """, (data.UserId, JobId, data.CVId, 1))
+            await conn.commit()
+            app_id = cur.lastrowid
+            now = datetime.utcnow().isoformat()
+            return {
+                "ApplicationJobId": app_id,
+                "UserId": data.UserId,
+                "JobId": JobId,
+                "CVId": data.CVId,
+                "ApplicationDate": now,
+                "ApplicationStatus": 1,
+                "LastUpdateDate": now
+            }
+    finally:
+        pool.release(conn)
+
+
+
+@router.get("/users/{UserId}/applications", response_model=List[dict]) #listar postulaciones
+async def list_applications(request: Request, UserId: int):
+    """
+    Lista todas las postulaciones del usuario.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute("""
+                SELECT ja.ApplicationJobId, ja.JobId, j.JobName,
+                    ja.CVId, ja.ApplicationDate, ja.ApplicationStatus,
+                    ja.LastUpdateDate, c.CompanyName, j.Location
+                FROM JobApplication ja
+                JOIN Job j ON ja.JobId = j.JobId
+                JOIN Company c ON j.CompanyId = c.CompanyId
+                WHERE ja.UserId = %s
+            """, (UserId,))
+            return await cur.fetchall()
+    finally:
+        pool.release(conn)
+
+
+@router.delete("/users/{UserId}/applications/{ApplicationJobId}")#eliminar postulación
+async def delete_application(request: Request, UserId: int, ApplicationJobId: int):
+    """
+    Elimina una postulación del usuario.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor() as cur:
+            await cur.execute("""
+                DELETE FROM JobApplication
+                WHERE ApplicationJobId = %s AND UserId = %s
+            """, (ApplicationJobId, UserId))
+            await conn.commit()
+            if cur.rowcount == 0:
+                raise HTTPException(404, "Postulación no encontrada")
+            return {"message": "Postulación eliminada."}
+    finally:
+        pool.release(conn)
