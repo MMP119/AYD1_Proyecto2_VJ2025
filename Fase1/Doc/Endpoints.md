@@ -2,7 +2,7 @@
 
 ### 1. Registrar Usuario
 
-**POST** `/auth/register/user`
+**POST** `/register/user`
 **Request JSON**
 
 ```json
@@ -30,7 +30,7 @@
 
 ### 2. Registrar Empresa
 
-**POST** `/auth/register/company`
+**POST** `/register/company`
 **Request JSON**
 
 ```json
