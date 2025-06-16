@@ -64,7 +64,7 @@ async def register_user(request: Request, data: UserRegister):
 
             #insertar usuario
             await cursor.execute("""
-                INSERT INTO User (Name, LastName, CUI, Gender, Address, Phone, DateOfBirth, Email, Password)
+                INSERT INTO User (Name, LastName, CUI, Gender, Address, Phone, DateOfBirth, Email, PasswordHash)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,(
                 data.Name,
@@ -115,7 +115,7 @@ async def register_company(request: Request, data: CompanyRegister):
 
             # insertar empresa
             await cursor.execute("""
-                INSERT INTO Company (CompanyName, NIT, Address, Phone, LineOfBusiness, Email, Password)
+                INSERT INTO Company (CompanyName, NIT, Address, Phone, LineOfBusiness, Email, PasswordHash)
                 VALUES (%s, %s, %s, %s, %s, %s, %s)
             """, (
                 data.CompanyName,
@@ -132,7 +132,7 @@ async def register_company(request: Request, data: CompanyRegister):
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail="Error interno al registrar empresa")
+        raise HTTPException(status_code=500, detail="Error interno al registrar empresa:"+ str(e))
     finally:
         pool.release(conn)
 
@@ -147,25 +147,25 @@ async def login_user(request: Request, data: Login):
             # Verificar si el usuario existe
             await cursor.execute("SELECT * FROM User WHERE Email = %s", (data.Email,))
             result = await cursor.fetchone()
-            entidad = "User"
+            entidad = "user"
 
             if not result:
                 #si no es usuario, verificar si es empresa
                 await cursor.execute("SELECT * FROM Company WHERE Email = %s", (data.Email,))
                 result = await cursor.fetchone()
-                entidad = "Company"
+                entidad = "company"
 
                 if not result:
                     #si no es ni empresa, puede ser administrador
                     await cursor.execute("SELECT * FROM Administrator WHERE Email = %s", (data.Email,))
                     result = await cursor.fetchone()
-                    entidad = "Administrator"
+                    entidad = "admin"
 
                     if not result:
                         entidad = ""
                         raise HTTPException(status_code=400, detail="Usuario o contraseña incorrectos")
 
-            if entidad == "User":
+            if entidad == "user":
                 # Verificar la contraseña del usuario
                 hashed_password = result[9]
                 if not bcrypt.checkpw(data.Password.encode('utf-8'), hashed_password.encode('utf-8')):
@@ -174,7 +174,7 @@ async def login_user(request: Request, data: Login):
                     "status": "success", 
                     "message": "Inicio de sesión exitoso",
                     "entidad": entidad,
-                    "UserId": result[0],
+                    "Id": result[0],
                     "Name": result[1],
                     "LastName": result[2],
                     "CUI": result[3],
@@ -185,7 +185,7 @@ async def login_user(request: Request, data: Login):
                     "Email": result[8],
                     }
 
-            elif entidad == "Company":
+            elif entidad == "company":
                 # Verificar la contraseña de la empresa
                 hashed_password = result[7]
                 if not bcrypt.checkpw(data.Password.encode('utf-8'), hashed_password.encode('utf-8')):
@@ -200,8 +200,8 @@ async def login_user(request: Request, data: Login):
                     "status": "success", 
                     "message": "Inicio de sesión exitoso",
                     "entidad": entidad,
-                    "CompanyId": result[0],
-                    "CompanyName": result[1],
+                    "Id": result[0],
+                    "Name": result[1],
                     "NIT": result[2],
                     "Address": result[3],
                     "Phone": result[4],
@@ -210,7 +210,7 @@ async def login_user(request: Request, data: Login):
                     "State": result[8],
                 }
             
-            elif entidad == "Administrator":
+            elif entidad == "admin":
                 # Verificar la contraseña del administrador
                 hashed_password = result[2]
                 if not bcrypt.checkpw(data.Password.encode('utf-8'), hashed_password.encode('utf-8')):
@@ -219,8 +219,8 @@ async def login_user(request: Request, data: Login):
                     "status": "success", 
                     "message": "Inicio de sesión exitoso",
                     "entidad": entidad,
-                    "AdminId": result[0],
-                    "User": result[1],
+                    "Id": result[0],
+                    "Name": result[1],
                     "Email": result[3],
                 }
 
