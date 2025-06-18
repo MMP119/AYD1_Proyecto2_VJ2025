@@ -4,11 +4,14 @@ import AuthInput from "../../components/AuthInput";
 import url_fetch from '../../enviroment';
 import { useAuth } from "../../context/AuthContext";
 
-
 export default function Login() {
     const [form, setForm] = useState({ email: "", password: "" });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const [showAdminModal, setShowAdminModal] = useState(false);
+    const [adminFile, setAdminFile] = useState(null);
+    const [adminFileError, setAdminFileError] = useState("");
+    const [adminData, setAdminData] = useState(null); // Guarda datos del admin para navegar luego
     const navigate = useNavigate();
     const { login } = useAuth();
 
@@ -38,7 +41,6 @@ export default function Login() {
                     Password: form.password
                 })
             });
-            console.log("Response:", response);
             if (response.ok) {
                 const data = await response.json();
                 sessionStorage.setItem('token', data.entidad);
@@ -46,18 +48,14 @@ export default function Login() {
                 // Actualiza el contexto de autenticación
                 login({ id: data.Id, role: data.entidad, email: data.Email, username: data.Name });
 
-                //navigate(data.user_rol === "admin" ? "/admin/dashboard" : "/user/dashboard");
-                if(data.entidad === "admin") {
-                    navigate("/admin/dashboard");
-                }
-                else if (data.entidad === "user") {
+                if (data.entidad === "admin") {
+                    setShowAdminModal(true);
+                    setAdminData(data);
+                } else if (data.entidad === "user") {
                     navigate("/user/dashboard");
-                }
-                else if( data.entidad === "company") {
+                } else if (data.entidad === "company") {
                     navigate("/company/dashboard");
                 }
-
-
             } else {
                 setError("Correo o contraseña incorrectos");
             }
@@ -66,6 +64,39 @@ export default function Login() {
             setError("Correo o contraseña incorrectos");
         } finally {
             setLoading(false);
+        }
+    };
+
+    // Validación del archivo admin (puedes cambiar la lógica según tu necesidad)
+    const handleAdminFileChange = (e) => {
+        setAdminFile(e.target.files[0]);
+        setAdminFileError("");
+    };
+
+    const handleAdminFileSubmit = async (e) => {
+        e.preventDefault();
+        if (!adminFile) {
+            setAdminFileError("Debes seleccionar un archivo.");
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("file", adminFile);
+
+        try {
+            const res = await fetch(`${url_fetch}/admin/validate-archive`, {
+                method: "POST",
+                body: formData,
+            });
+            const data = await res.json();
+            if (data.valid) {
+                setShowAdminModal(false);
+                navigate("/admin/dashboard");
+            } else {
+                setAdminFileError("Archivo de clave incorrecto.");
+            }
+        } catch (err) {
+            setAdminFileError("Error al validar el archivo.");
         }
     };
 
@@ -121,6 +152,44 @@ export default function Login() {
                     </a>
                 </div>
             </div>
+
+            {/* Modal para admin */}
+            {showAdminModal && (
+                <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-40 z-50">
+                    <div className="bg-white rounded-lg shadow-lg p-8 max-w-sm w-full">
+                        <h3 className="text-xl font-bold mb-4 text-center">Validación adicional de administrador</h3>
+                        <form onSubmit={handleAdminFileSubmit}>
+                            <label className="block mb-2 font-semibold text-gray-700">
+                                Sube el archivo de clave de administrador:
+                            </label>
+                            <input
+                                type="file"
+                                accept=".ayd1"
+                                onChange={handleAdminFileChange}
+                                className="mb-3"
+                            />
+                            {adminFileError && (
+                                <div className="mb-2 text-red-600 text-sm">{adminFileError}</div>
+                            )}
+                            <div className="flex justify-end gap-2 mt-4">
+                                <button
+                                    type="button"
+                                    className="px-4 py-2 rounded bg-gray-200 text-gray-800 hover:bg-gray-300"
+                                    onClick={() => setShowAdminModal(false)}
+                                >
+                                    Cancelar
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="px-4 py-2 rounded bg-green-600 text-white hover:bg-green-700"
+                                >
+                                    Validar y acceder
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Request, BackgroundTasks
+from fastapi import APIRouter, HTTPException, Request, BackgroundTasks, UploadFile, File
 from database import get_db_pool
 from pydantic import BaseModel, EmailStr
 import bcrypt
@@ -7,6 +7,7 @@ from mailer import send_email
 import secrets
 from datetime import datetime, timedelta
 import aiomysql
+import hashlib
 
 router = APIRouter()
 
@@ -228,5 +229,29 @@ async def login_user(request: Request, data: Login):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail="Error interno al iniciar sesión")
+    finally:
+        pool.release(conn)
+
+
+@router.post("/admin/validate-archive")
+async def validate_admin_archive(request: Request, file: UploadFile = File(...)):
+    """
+    Valida el archivo de clave de administrador calculando su SHA256 y comparando con la base de datos.
+    """
+    content = await file.read()
+    sha256sum = hashlib.sha256(content).hexdigest()
+
+    pool, conn = await get_db_connection(request)
+    try:
+        async with conn.cursor() as cursor:
+            await cursor.execute(
+                "SELECT AdminId FROM AutenticationLogAdmin WHERE ArchivePasswordHash = %s",
+                (sha256sum,)
+            )
+            result = await cursor.fetchone()
+            if result:
+                return {"valid": True, "AdminId": result[0]}
+            else:
+                return {"valid": False, "detail": "Archivo de clave incorrecto"}
     finally:
         pool.release(conn)
