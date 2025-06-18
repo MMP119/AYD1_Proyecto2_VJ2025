@@ -5,98 +5,46 @@ import url_fetch from '../../enviroment';
 export default function UserManagement() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [processingId, setProcessingId] = useState(null);
+  const [error, setError] = useState("");
 
-  // Modal de edición
-  const [showModal, setShowModal] = useState(false);
-  const [editUser, setEditUser] = useState(null);
-  const [editForm, setEditForm] = useState({
-    Name: "",
-    Email: "",
-    Username: "",
-    Rol: "",
-    AccountStatus: "",
-    NewPassword: ""
-  });
-  const [showConfirm, setShowConfirm] = useState(false);
-
-  // Obtener usuarios del backend
+  // Cargar todos los usuarios
   useEffect(() => {
-    const fetchUsers = async () => {
+    async function fetchUsers() {
       try {
-        const response = await fetch(`${url_fetch}/admin/usuarios`);
-        const data = await response.json();
-        setUsers(data.usuarios || []);
-      } catch (error) {
-        setUsers([]);
+        const res = await fetch(`${url_fetch}/users`);
+        const data = await res.json();
+        setUsers(data);
+      } catch (e) {
+        setError("No se pudieron cargar los usuarios.");
       } finally {
         setLoading(false);
       }
-    };
+    }
     fetchUsers();
   }, []);
 
-  // Abrir modal y cargar datos del usuario
-  const openEditModal = (user) => {
-    setEditUser(user);
-    setEditForm({
-      Name: user.Name,
-      Email: user.Email,
-      Username: user.Username,
-      Rol: user.Rol,
-      AccountStatus: user.AccountStatus
-    });
-    setShowModal(true);
-  };
-
-  // Cerrar modal
-  const closeModal = () => {
-    setShowModal(false);
-    setEditUser(null);
-    setShowConfirm(false);
-  };
-
-  // Guardar cambios
-  const handleEditChange = (e) => {
-    setEditForm({ ...editForm, [e.target.name]: e.target.value });
-  };
-
-  const handleSaveClick = () => {
-    setShowConfirm(true);
-  };
-
-  const saveEdit = async () => {
+  // Dar de baja usuario
+  const handleDeactivate = async (userId) => {
+    setError("");
+    if (!confirm("¿Seguro que deseas desactivar este usuario?")) return;
+    setProcessingId(userId);
     try {
-      const body = {
-        name: editForm.Name,
-        email: editForm.Email,
-        rol: editForm.Rol,
-        accountStatus: editForm.AccountStatus,
-        user: editForm.Username
-      };
-      if (editForm.NewPassword && editForm.NewPassword.trim() !== "") {
-        body.newPassword = editForm.NewPassword;
-      }
-      await fetch(`${url_fetch}/admin/usuarios/${editUser.UserId}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      setUsers(users =>
-        users.map(user =>
-          user.UserId === editUser.UserId
-            ? {
-                ...user,
-                Name: editForm.Name,
-                Email: editForm.Email,
-                Username: editForm.Username,
-                Rol: editForm.Rol,
-                AccountStatus: editForm.AccountStatus
-              }
-            : user
-        )
+      const res = await fetch(
+        `${url_fetch}/users/${userId}`,
+        { method: "DELETE" }
       );
-      closeModal();
-    } catch (error) {}
+      if (res.ok) {
+        setUsers(prev => prev.filter(u => u.UserId !== userId));
+      } else {
+        const data = await res.json();
+        setError(data.message || "Error al desactivar el usuario.");
+      }
+    } catch {
+      setError("Error de red. Intenta nuevamente.");
+    } finally {
+      setProcessingId(null);
+    }
   };
 
   return (
@@ -105,6 +53,8 @@ export default function UserManagement() {
 
       {loading ? (
         <p>Cargando usuarios...</p>
+      ) : error ? (
+        <p className="text-red-600 mb-4">{error}</p>
       ) : users.length === 0 ? (
         <p>No hay usuarios registrados.</p>
       ) : (
@@ -112,163 +62,46 @@ export default function UserManagement() {
           <thead className="bg-gray-200">
             <tr>
               <th className="p-2">Nombre</th>
+              <th className="p-2">Apellido</th>
+              <th className="p-2">CUI</th>
+              <th className="p-2">Género</th>
+              <th className="p-2">Dirección</th>
+              <th className="p-2">Teléfono</th>
+              <th className="p-2">Fecha Nac.</th>
               <th className="p-2">Correo</th>
-              <th className="p-2">Usuario</th>
-              <th className="p-2">Rol</th>
               <th className="p-2">Estado</th>
-              <th className="p-2">Acciones</th>
+              <th className="p-2">Acción</th>
             </tr>
           </thead>
           <tbody>
-            {users.map((user) => (
+            {users.map(user => (
               <tr key={user.UserId} className="border-t">
                 <td className="p-2">{user.Name}</td>
+                <td className="p-2">{user.LastName}</td>
+                <td className="p-2">{user.CUI}</td>
+                <td className="p-2">{user.Gender}</td>
+                <td className="p-2">{user.Address}</td>
+                <td className="p-2">{user.Phone}</td>
+                <td className="p-2">{user.DateOfBirth}</td>
                 <td className="p-2">{user.Email}</td>
-                <td className="p-2">{user.Username}</td>
-                <td className="p-2">{user.Rol}</td>
                 <td className="p-2">
-                  {user.AccountStatus === "active" ? (
-                    <span className="px-2 py-1 rounded-full bg-green-100 text-green-700 font-semibold text-xs">
-                      Activo
-                    </span>
-                  ) : user.AccountStatus === "deactivated" ? (
-                    <span className="px-2 py-1 rounded-full bg-yellow-100 text-yellow-700 font-semibold text-xs">
-                      Inactivo
-                    </span>
-                  ) : (
-                    <span className="px-2 py-1 rounded-full bg-red-100 text-red-700 font-semibold text-xs">
-                      Eliminado
-                    </span>
-                  )}
+                  <span className={`px-2 py-1 rounded-full ${user.Active === 'Active' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'} font-semibold text-xs`}>
+                    {user.Active}
+                  </span>
                 </td>
-                <td className="p-2 space-x-2">
-                  {user.AccountStatus !== "deleted" && user.Rol !== "administrator" && (
-                    <button
-                      onClick={() => openEditModal(user)}
-                      className="px-2 py-1 rounded text-white bg-blue-600"
-                    >
-                      Editar
-                    </button>
-                  )}
+                <td className="p-2">
+                  <button
+                    onClick={() => handleDeactivate(user.UserId)}
+                    disabled={processingId === user.UserId || user.Active !== 'Active'}
+                    className="px-2 py-1 rounded text-white bg-red-600 hover:bg-red-700 disabled:opacity-50"
+                  >
+                    Dar de baja
+                  </button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-      )}
-
-      {/* Modal de edición */}
-      {showModal && (
-        <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-40 z-50">
-          <div className="bg-white p-6 rounded-lg shadow-lg w-full max-w-md">
-            <h2 className="text-xl font-bold mb-4">Editar Usuario</h2>
-            <div className="space-y-3">
-              <div>
-                <label className="block text-sm font-medium">Nombre</label>
-                <input
-                  type="text"
-                  name="Name"
-                  value={editForm.Name}
-                  onChange={handleEditChange}
-                  className="w-full border px-3 py-2 rounded"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium">Correo</label>
-                <input
-                  type="email"
-                  name="Email"
-                  value={editForm.Email}
-                  onChange={handleEditChange}
-                  className="w-full border px-3 py-2 rounded"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium">Usuario</label>
-                <input
-                  type="text"
-                  name="Username"
-                  value={editForm.Username}
-                  onChange={handleEditChange}
-                  className="w-full border px-3 py-2 rounded"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium">Rol</label>
-                <select
-                  name="Rol"
-                  value={editForm.Rol}
-                  onChange={handleEditChange}
-                  className="w-full border px-3 py-2 rounded"
-                >
-                  <option value="user">Usuario</option>
-                  <option value="administrator">Administrador</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium">Estado</label>
-                <select
-                  name="AccountStatus"
-                  value={editForm.AccountStatus}
-                  onChange={handleEditChange}
-                  className="w-full border px-3 py-2 rounded"
-                >
-                  <option value="active">Activo</option>
-                  <option value="deactivated">Inactivo</option>
-                  <option value="deleted">Eliminado</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-sm font-medium">Nueva contraseña</label>
-                <input
-                  type="password"
-                  name="NewPassword"
-                  value={editForm.NewPassword || ""}
-                  onChange={handleEditChange}
-                  className="w-full border px-3 py-2 rounded"
-                  placeholder="Dejar en blanco para no cambiar"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 mt-6">
-              <button
-                onClick={closeModal}
-                className="px-4 py-2 rounded bg-gray-300"
-              >
-                Cancelar
-              </button>
-              <button
-                onClick={handleSaveClick}
-                className="px-4 py-2 rounded bg-green-600 text-white"
-              >
-                Guardar
-              </button>
-            </div>
-            {/* Confirmación */}
-            {showConfirm && (
-              <div className="fixed inset-0 flex items-center justify-center bg-black bg-opacity-40 z-50">
-                <div className="bg-white p-6 rounded-lg shadow-lg w-full max-w-xs">
-                  <h3 className="text-lg font-semibold mb-4">¿Confirmar cambios?</h3>
-                  <p className="mb-4">¿Estás seguro de guardar los cambios en este usuario?</p>
-                  <div className="flex justify-end gap-2">
-                    <button
-                      onClick={() => setShowConfirm(false)}
-                      className="px-4 py-2 rounded bg-gray-300"
-                    >
-                      Cancelar
-                    </button>
-                    <button
-                      onClick={saveEdit}
-                      className="px-4 py-2 rounded bg-green-600 text-white"
-                    >
-                      Confirmar
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
       )}
     </DashboardLayout>
   );
