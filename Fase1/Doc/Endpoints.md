@@ -307,16 +307,23 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
 ```json
 [
   {
-    "JobName": "Analista IT",
-    "CompanyName": "MiConsultora",
-    "Location": "Ciudad de Guatemala",
-    "Salary": 5000.00
+  "JobId": 101,
+  "JobName": "Analista IT",
+  "CompanyName": "MiConsultora",
+  "Location": "Ciudad de Guatemala",
+  "Salary": 5000.00,
+  "TypeOfContract": "indefinite",
+  "WorkDay": "full time",
+  "Mode": "remote",
+  "Description": "Responsable de análisis de requisitos y pruebas.",
+  "Requirements": {
+    "MinimumEducation": "Licenciatura",
+    "YearsOfExperience": 2,
+    "languages": "Inglés, Español",
+    "MinimunAge": 25,
+    "MaximunAge": 40
   },
-  {
-    "JobName": "Desarrollador Frontend",
-    "CompanyName": "InnovaLab",
-    "Location": "Quetzaltenango",
-    "Salary": 4500.00
+  "PublicationDate": "2025-06-13T12:00:00Z"
   }
 ]
 ```

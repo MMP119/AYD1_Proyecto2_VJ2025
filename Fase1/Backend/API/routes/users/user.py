@@ -1,9 +1,10 @@
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, UploadFile, File
 from pydantic import BaseModel
 from typing import List, Optional
 from datetime import datetime
 from database import get_db_pool
 import aiomysql
+import os
 
 router = APIRouter()
 
@@ -20,33 +21,39 @@ class ApplicationCreate(BaseModel):
     CVId: int
 
 
-@router.get("/jobs", response_model=List[dict]) # lista las ofertas activas
+@router.get("/jobs", response_model=List[dict])  # lista las ofertas activas con detalle extendido
 async def list_jobs(request: Request):
     """
-    Lista todas las ofertas activas mostrando únicamente:
-        - JobName (Nombre del puesto)
-        - CompanyName (Empresa que lo ofrece)
-        - Location (Ubicación)
-        - Salary (Sueldo ofrecido)
+    Lista todas las ofertas activas mostrando todos los detalles de cada oferta,
+    incluyendo los requerimientos.
     """
     pool, conn = await get_conn(request)
     try:
         async with conn.cursor(aiomysql.DictCursor) as cur:
             await cur.execute("""
-                SELECT 
-                    j.JobName,
-                    c.CompanyName,
-                    j.Location,
-                    j.Salary
+                SELECT j.JobId, j.CompanyId, j.AreaId, a.AreaName, j.JobName,
+                    j.Location, j.Salary, j.TypeOfContract, j.WorkDay,
+                    j.Mode, j.Description, j.PublicationDate, j.State,
+                    c.CompanyName
                 FROM Job j
                 JOIN Company c ON j.CompanyId = c.CompanyId
+                JOIN Area a ON j.AreaId = a.AreaId
                 WHERE j.State = 'active'
             """)
-            return await cur.fetchall()
+            jobs = await cur.fetchall()
+            # Obtener requerimientos para cada job
+            for job in jobs:
+                await cur.execute("""
+                    SELECT MinimumEducation, YearsOfExperience, languages,
+                        MinimunAge, MaximunAge
+                    FROM PositionRequirement
+                    WHERE JobId = %s
+                """, (job["JobId"],))
+                reqs = await cur.fetchone()
+                job["Requirements"] = reqs or {}
+            return jobs
     finally:
         pool.release(conn)
-
-
 
 
 @router.get("/jobs/{JobId}", response_model=dict) # detalle de una oferta
@@ -83,29 +90,46 @@ async def get_job(request: Request, JobId: int):
 
 
 
-@router.post("/users/{UserId}/cv", status_code=201, response_model=dict)# subir el cv
-async def upload_cv(request: Request, UserId: int, data: CVCreate):
+@router.post("/users/{UserId}/cv", status_code=201, response_model=dict)
+async def upload_cv(request: Request, UserId: int, file: UploadFile = File(...)):
     """
-    Registra la ruta del CV subido por el usuario.
+    Sube un archivo PDF como CV, lo guarda en Data/ y registra la ruta en la base de datos.
     """
+    if file.content_type != "application/pdf":
+        raise HTTPException(400, "Solo se permiten archivos PDF.")
+
+    # Crear carpeta Data si no existe
+    data_dir = os.path.join(os.getcwd(), "Data")
+    os.makedirs(data_dir, exist_ok=True)
+
+    # Guardar archivo con nombre único
+    filename = f"user_{UserId}_{int(datetime.utcnow().timestamp())}.pdf"
+    file_path = os.path.join(data_dir, filename)
+
+    with open(file_path, "wb") as f:
+        content = await file.read()
+        f.write(content)
+
+    # Guardar solo el path relativo en la base de datos
+    rel_path = os.path.relpath(file_path, os.getcwd())
+
     pool, conn = await get_conn(request)
     try:
         async with conn.cursor() as cur:
             await cur.execute(
                 "INSERT INTO CV (UserId, PathArchive) VALUES (%s, %s)",
-                (UserId, data.PathArchive)
+                (UserId, rel_path)
             )
             await conn.commit()
             cv_id = cur.lastrowid
             return {
                 "CVId": cv_id,
                 "UserId": UserId,
-                "PathArchive": data.PathArchive,
+                "PathArchive": rel_path,
                 "UploadDate": datetime.utcnow().isoformat()
             }
     finally:
         pool.release(conn)
-
 
 
 @router.post("/jobs/{JobId}/applications", status_code=201, response_model=dict)

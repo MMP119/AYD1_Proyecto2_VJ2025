@@ -5,7 +5,6 @@ import url_fetch from '../../enviroment';
 import { useNavigate } from "react-router-dom";
 
 
-// Datos de ejemplo para demostración. En una aplicación real, estos vendrían de una API.
 const initialJobApplications = [
     {
         "ApplicationJobId": 1,
@@ -17,35 +16,13 @@ const initialJobApplications = [
         "LastUpdateDate": "2025-06-17T21:48:01",
         "CompanyName": "TechSolutions",
         "Location": "Ciudad de Guatemala"
-    },
-    {
-        "ApplicationJobId": 2,
-        "JobId": 2,
-        "JobName": "Diseñador UX/UI",
-        "CVId": 2,
-        "ApplicationDate": "2025-06-15T10:00:00",
-        "ApplicationStatus": 2, // 2 = CV Visto
-        "LastUpdateDate": "2025-06-16T15:30:00",
-        "CompanyName": "Creative Minds",
-        "Location": "Antigua Guatemala"
-    },
-    {
-        "ApplicationJobId": 3,
-        "JobId": 3,
-        "JobName": "Analista de Datos",
-        "CVId": 3,
-        "ApplicationDate": "2025-06-10T14:20:00",
-        "ApplicationStatus": 4, // 4 = Proceso Finalizado
-        "LastUpdateDate": "2025-06-12T09:00:00",
-        "CompanyName": "Data Insights Corp",
-        "Location": "Quetzaltenango"
     }
 ];
 
 export default function UserJobApplications() {
     const { user } = useAuth();
 
-    const [applications, setApplications] = useState(initialJobApplications);
+    const [applications, setApplications] = useState([]);
     const [mensaje, setMensaje] = useState({ text: "", type: "" });
     const navigate = useNavigate();
 
@@ -68,64 +45,50 @@ export default function UserJobApplications() {
         switch (statusNumber) {
             case 1:
                 statusText = "Postulado";
-                statusClass = "bg-blue-100 text-blue-700"; // Azul para postulado
+                statusClass = "bg-blue-100 text-blue-700";
                 break;
             case 2:
                 statusText = "CV Visto";
-                statusClass = "bg-yellow-100 text-yellow-700"; // Amarillo para CV visto
+                statusClass = "bg-yellow-100 text-yellow-700";
                 break;
             case 3:
                 statusText = "Finalista";
-                statusClass = "bg-purple-100 text-purple-700"; // Morado para finalista
+                statusClass = "bg-purple-100 text-purple-700";
                 break;
             case 4:
                 statusText = "Proceso Finalizado";
-                statusClass = "bg-red-100 text-red-700"; // Rojo para proceso finalizado (o gris si es rechazado)
+                statusClass = "bg-red-100 text-red-700";
                 break;
             default:
-                // Mantendrá "Desconocido" y la clase gris por defecto
                 break;
         }
         return { text: statusText, className: statusClass };
     };
 
-    // Función para manejar la acción de "Ver Detalles"
-    const handleViewDetails = (applicationId, jobId) => {
-        // Aquí puedes navegar a una página de detalles específica para la postulación
-        // Por ejemplo, a una ruta como '/dashboard/aplicaciones/{applicationId}/detalles'
-        // o '/dashboard/trabajos/{jobId}'
-        console.log(`Ver detalles de la aplicación ID: ${applicationId} para el trabajo ID: ${jobId}`);
-        navigate(`/dashboard/job-details/${jobId}`); // Ejemplo de navegación a la página de detalles del trabajo
-    };
 
-    // useEffect para cargar las postulaciones desde la API (actualmente comentado)
+    // useEffect para cargar las postulaciones desde la API
     useEffect(() => {
-        // const fetchApplications = async () => {
-        //     if (!user || !user.token) {
-        //         setMensaje({ text: "Usuario no autenticado.", type: "error" });
-        //         return;
-        //     }
-        //     try {
-        //         const response = await fetch(`${url_fetch}/api/user/jobapplications`, {
-        //             headers: {
-        //                 'Authorization': `Bearer ${user.token}`,
-        //             },
-        //         });
-        //         if (!response.ok) {
-        //             throw new Error('Failed to fetch job applications');
-        //         }
-        //         const data = await response.json();
-        //         setApplications(data);
-        //     } catch (error) {
-        //         console.error("Error al cargar las postulaciones:", error);
-        //         setMensaje({ text: "Error al cargar las postulaciones.", type: "error" });
-        //     }
-        // };
-        // if (user) {
-        //     fetchApplications();
-        // }
+        const fetchApplications = async () => {
+            if (!user || !user.id) {
+                setMensaje({ text: "Usuario no autenticado.", type: "error" });
+                return;
+            }
+            try {
+                const response = await fetch(`${url_fetch}/users/${user.id}/applications`);
+                if (!response.ok) {
+                    throw new Error('Error al obtener las postulaciones');
+                }
+                const data = await response.json();
+                setApplications(data);
+            } catch (error) {
+                console.error("Error al cargar las postulaciones:", error);
+                setMensaje({ text: "Error al cargar las postulaciones.", type: "error" });
+            }
+        };
+        if (user && user.id) {
+            fetchApplications();
+        }
     }, [user]);
-
 
     return (
         <DashboardLayout>
@@ -145,7 +108,7 @@ export default function UserJobApplications() {
                             <th className="py-2 px-4 text-center">Fecha de Aplicación</th>
                             <th className="py-2 px-4 text-center">Última Actualización</th>
                             <th className="py-2 px-4 text-center">Estado</th>
-                            <th className="py-2 px-4 text-center">Acciones</th> {/* Columna de Acciones */}
+                            <th className="py-2 px-4 text-center">Acciones</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -179,7 +142,7 @@ export default function UserJobApplications() {
                             })
                         ) : (
                             <tr>
-                                <td colSpan="7" className="py-4 px-4 text-center text-gray-500"> {/* Colspan ajustado a 7 */}
+                                <td colSpan="7" className="py-4 px-4 text-center text-gray-500">
                                     No has aplicado a ningún trabajo aún.
                                 </td>
                             </tr>
