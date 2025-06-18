@@ -98,14 +98,6 @@ export default function AppRoutes() {
         }
       />
 
-      <Route
-        path="/user/profile"
-        element={
-          <ProtectedRoute role="user">
-            <Perfil />
-          </ProtectedRoute>
-        }
-      />
 
       {/* ----------------------------------------------- Company Routes */}
       <Route
