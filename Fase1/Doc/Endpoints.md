@@ -327,33 +327,21 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
   }
 ]
 ```
+
 ---  
 
-### 2. GET `/jobs/{JobId}`
-**Descripción**: Obtiene el detalle completo de una oferta específica, incluyendo área, tipo de contrato, modo de trabajo, descripción y requisitos.
+### 2. GET `/jobs/{JobId}/applications/check?user_id={UserId}`
+**Descripción**: Verifica si un usuario ya ha aplicado a una oferta específica.
 **Response 200**
 
 ```json
 {
-  "JobId": 101,
-  "JobName": "Analista IT",
-  "CompanyName": "MiConsultora",
-  "Location": "Ciudad de Guatemala",
-  "Salary": 5000.00,
-  "TypeOfContract": "indefinite",
-  "WorkDay": "full time",
-  "Mode": "remote",
-  "Description": "Responsable de análisis de requisitos y pruebas.",
-  "Requirements": {
-    "MinimumEducation": "Licenciatura",
-    "YearsOfExperience": 2,
-    "languages": "Inglés, Español",
-    "MinimunAge": 25,
-    "MaximunAge": 40
-  },
-  "PublicationDate": "2025-06-13T12:00:00Z"
+  "exists": true
 }
 ```
+- `exists: true` si el usuario ya aplicó a la vacante.
+- `exists: false` si el usuario NO ha aplicado a la vacante.
+
 ---  
 
 ### 3. POST `/users/{UserId}/cv`
@@ -426,6 +414,7 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
   "message": "Postulación eliminada."
 }
 ```
+
 ---
 
 ## D. FUNCIONALIDADES DE EMPRESAS
