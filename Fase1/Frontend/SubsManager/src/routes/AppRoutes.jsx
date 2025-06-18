@@ -8,7 +8,6 @@ import ProtectedRoute from "../components/ProtectedRoute";
 import AdminReports from "../pages/admin/AdminReports";
 import UserJobOffers from "../pages/user/UserJobOffers";
 import UserJobApplications from "../pages/user/UserJobApplications";
-import Perfil from "../pages/user/Perfil";
 import CompanyApproval from "../pages/admin/AcceptCompanys";
 import ApprovedCompanies from "../pages/admin/SeeCompanies";
 
@@ -98,14 +97,6 @@ export default function AppRoutes() {
         }
       />
 
-      <Route
-        path="/user/profile"
-        element={
-          <ProtectedRoute role="user">
-            <Perfil />
-          </ProtectedRoute>
-        }
-      />
 
       {/* ----------------------------------------------- Company Routes */}
       <Route
