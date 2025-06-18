@@ -123,7 +123,7 @@
 
 ### 1. Listar empresas pendientes
 
-**GET** `/admin/companies/pending`
+**GET** `/companies/pending`
 **Response 200**
 
 ```json
@@ -153,7 +153,7 @@
 
 ### 2. Aprobar o rechazar empresa
 
-**POST** `/admin/companies/{CompanyId}/decision`
+**POST** `/companies/{CompanyId}/decision`
 *Request JSON*
 
 El request que se envía debe ser el estado true o false, esto depende si desde el fontend se envía si se quiere activar o desactivar una empresa.
@@ -178,7 +178,7 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
 
 ### 3. Ver empresas aprobadas
 
-**GET** `/admin/companies/approved`
+**GET** `/companies/approved`
 **Response 200**
 
 ```json
@@ -208,7 +208,7 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
 
 ### 4. Dar de baja (desactivar) empresa
 
-**DELETE** `/admin/companies/{CompanyId}`
+**DELETE** `/companies/{CompanyId}`
 **Response 200**
 
 ```json
@@ -221,7 +221,7 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
 
 ### 5. Listar todos los usuarios
 
-**GET** `/admin/users`
+**GET** `/users`
 **Response 200**
 
 ```json
@@ -257,7 +257,7 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
 
 ### 6. Dar de baja (desactivar) usuario
 
-**DELETE** `/admin/users/{UserId}`
+**DELETE** `/users/{UserId}`
 **Response 200**
 
 ```json
@@ -270,7 +270,7 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
 
 ### 7. Generar reportes
 
-**GET** `/admin/reports?type=top_companies`
+**GET** `/reports?type=top_companies`
 **Response 200**
 
 ```json
@@ -283,7 +283,7 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
 }
 ```
 
-**GET** `/admin/reports?type=top_categories`
+**GET** `/reports?type=top_categories`
 **Response 200**
 
 ```json

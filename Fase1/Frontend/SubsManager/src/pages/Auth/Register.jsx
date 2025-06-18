@@ -1,179 +1,167 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import AuthInput from "../../components/AuthInput";
 import url_fetch from '../../enviroment';
 
 export default function Register() {
-    const [form, setForm] = useState({
-        username: "",
-        name: "",
-        email: "",
-        password: "",
-        confirmPassword: ""
-    });
-    const [step, setStep] = useState("register"); // "register" o "verify"
-    const [code, setCode] = useState("");
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
-    const [passwordMatchError, setPasswordMatchError] = useState(false);
-    const [countdown, setCountdown] = useState(5);
-    const navigate = useNavigate();
+  const [mode, setMode] = useState("user");
+  const [userForm, setUserForm] = useState({
+    Name: "",
+    LastName: "",
+    CUI: "",
+    Gender: "",
+    Address: "",
+    Phone: "",
+    DateOfBirth: "",
+    Email: "",
+    Password: ""
+  });
+  const [companyForm, setCompanyForm] = useState({
+    CompanyName: "",
+    NIT: "",
+    Address: "",
+    Phone: "",
+    LineOfBusiness: "",
+    Email: "",
+    Password: ""
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const navigate = useNavigate();
 
-    // manejar redirección tras confirmación
-    useEffect(() => {
-        if (step === "done" && countdown > 0) {
-        const t = setTimeout(() => setCountdown(c => c - 1), 1000);
-        return () => clearTimeout(t);
-        }
-        if (step === "done" && countdown === 0) {
+  const handleUserChange = e => {
+    setUserForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
+    setError("");
+  };
+
+  const handleCompanyChange = e => {
+    setCompanyForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
+    setError("");
+  };
+
+  const validateFields = obj => Object.values(obj).every(v => typeof v === 'string' ? v.trim() !== "" : !!v);
+
+  const handleUserRegister = async e => {
+    e.preventDefault();
+    setError("");
+    if (!validateFields(userForm)) {
+      setError("Todos los campos son obligatorios");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch(`${url_fetch}/register/user`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(userForm)
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        setError(data.detail || "Error en el registro.");
+      } else {
         navigate("/");
-        }
-    }, [step, countdown, navigate]);
+      }
+    } catch {
+      setError("Error en el registro. Intenta nuevamente.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    // chequeo de contraseñas
-    useEffect(() => {
-        if (form.password && form.confirmPassword) {
-        setPasswordMatchError(form.password !== form.confirmPassword);
-        } else {
-        setPasswordMatchError(false);
-        }
-    }, [form.password, form.confirmPassword]);
+  const handleCompanyRegister = async e => {
+    e.preventDefault();
+    setError("");
+    if (!validateFields(companyForm)) {
+      setError("Todos los campos son obligatorios");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch(`${url_fetch}/register/company`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(companyForm)
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        setError(data.detail || "Error en el registro.");
+      } else {
+        navigate("/");
+      }
+    } catch {
+      setError("Error en el registro. Intenta nuevamente.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    const handleChange = e => {
-        setForm({ ...form, [e.target.name]: e.target.value });
-        setError("");
-    };
-
-    const handleRegister = async e => {
-        e.preventDefault();
-        setError("");
-        setLoading(true);
-
-        // validaciones básicas
-        if (!form.username || !form.name || !form.email || !form.password || !form.confirmPassword) {
-        setError("Todos los campos son obligatorios");
-        setLoading(false);
-        return;
-        }
-        if (passwordMatchError) {
-        setError("Las contraseñas no coinciden");
-        setLoading(false);
-        return;
-        }
-        if (!form.email.includes("@")) {
-        setError("Correo electrónico inválido");
-        setLoading(false);
-        return;
-        }
-
-        try {
-        const res = await fetch(`${url_fetch}/register`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-            username: form.username,
-            name: form.name,
-            email: form.email,
-            password: form.password
-            })
-        });
-
-        if (!res.ok) {
-            const data = await res.json();
-            setError(data.detail || "Error en el registro.");
-        } else {
-            // paso siguiente: pedir código
-            setStep("verify");
-        }
-        } catch {
-        setError("Error en el registro. Intenta nuevamente.");
-        } finally {
-        setLoading(false);
-        }
-    };
-
-    const handleVerify = async e => {
-        e.preventDefault();
-        setError("");
-        setLoading(true);
-
-        if (!code) {
-        setError("Ingresa el código de confirmación");
-        setLoading(false);
-        return;
-        }
-
-        try {
-        const res = await fetch(`${url_fetch}/confirmEmail`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email: form.email, code })
-        });
-        if (!res.ok) {
-            const data = await res.json();
-            setError(data.detail || "Código inválido");
-        } else {
-            setStep("done");
-        }
-        } catch {
-        setError("Error al verificar el código.");
-        } finally {
-        setLoading(false);
-        }
-    };
-
-    return (
-        <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="max-w-md w-full mx-4 p-8 bg-white rounded-xl shadow-lg">
-            <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold text-gray-800">SubsManager</h1>
-            <p className="text-gray-600 mt-2">Gestión de suscripciones</p>
-            </div>
-
-            {step === "register" && (
-            <>
-                <h2 className="text-2xl font-semibold text-center mb-6">Crear una cuenta</h2>
-                {error && <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md">{error}</div>}
-                <form onSubmit={handleRegister} className="space-y-4">
-                {/* Inputs de usuario */}
-                <AuthInput label="Usuario" name="username" value={form.username} onChange={handleChange} />
-                <AuthInput label="Nombre" name="name" value={form.name} onChange={handleChange} />
-                <AuthInput label="Correo" name="email" type="email" value={form.email} onChange={handleChange} />
-                <AuthInput label="Contraseña" name="password" type="password" value={form.password} onChange={handleChange} />
-                <AuthInput label="Repite contraseña" name="confirmPassword" type="password" value={form.confirmPassword} onChange={handleChange}
-                            error={passwordMatchError ? "Las contraseñas no coinciden" : ""} />
-                <button type="submit" disabled={loading || passwordMatchError}
-                    className={`w-full py-2 rounded-md text-white font-medium ${loading || passwordMatchError ? "bg-gray-400" : "bg-blue-600 hover:bg-blue-700"}`}>
-                    {loading ? "Enviando..." : "Registrarse"}
-                </button>
-                </form>
-                <p className="text-sm text-gray-600 mt-4">
-                ¿Ya tienes cuenta? <a href="/" className="text-blue-600">Inicia sesión</a>
-                </p>
-            </>
-            )}
-
-            {step === "verify" && (
-            <>
-                <h2 className="text-2xl font-semibold text-center mb-6">Verifica tu correo</h2>
-                <p className="text-gray-700 mb-4">Te hemos enviado un código a {form.email}. Ingresa abajo:</p>
-                {error && <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md">{error}</div>}
-                <form onSubmit={handleVerify} className="space-y-4">
-                <AuthInput label="Código de verificación" name="code" value={code} onChange={e => setCode(e.target.value)} />
-                <button type="submit" disabled={loading}
-                    className={`w-full py-2 rounded-md text-white font-medium ${loading ? "bg-gray-400" : "bg-blue-600 hover:bg-blue-700"}`}>
-                    {loading ? "Verificando..." : "Verificar código"}
-                </button>
-                </form>
-            </>
-            )}
-
-            {step === "done" && (
-            <div className="text-center p-4 bg-green-100 text-green-700 rounded-md">
-                ¡Cuenta verificada! Redirigiendo en {countdown}...
-            </div>
-            )}
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="max-w-md w-full mx-4 p-8 bg-white rounded-xl shadow-lg">
+        <div className="flex justify-center mb-6">
+          <button
+            type="button"
+            onClick={() => setMode("user")}
+            className={`px-4 py-2 font-medium rounded-2xl ${mode === "user" ? "bg-green-600 text-white" : "bg-gray-200"}`}>
+            Registrarse como usuario
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode("company")}
+            className={`ml-2 px-4 py-2 font-medium rounded-2xl ${mode === "company" ? "bg-green-600 text-white" : "bg-gray-200"}`}>
+            Registrarse como empresa
+          </button>
         </div>
-        </div>
-    );
+        {error && <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md">{error}</div>}
+
+        {mode === "user" ? (
+          <form onSubmit={handleUserRegister} className="space-y-4">
+            <AuthInput label="Nombre" name="Name" value={userForm.Name} onChange={handleUserChange} />
+            <AuthInput label="Apellido" name="LastName" value={userForm.LastName} onChange={handleUserChange} />
+            <AuthInput label="CUI" name="CUI" value={userForm.CUI} onChange={handleUserChange} />
+            <AuthInput label="Género" name="Gender" value={userForm.Gender} onChange={handleUserChange} />
+            <AuthInput label="Dirección" name="Address" value={userForm.Address} onChange={handleUserChange} />
+            <AuthInput label="Teléfono" name="Phone" value={userForm.Phone} onChange={handleUserChange} />
+            <AuthInput label="Fecha de Nacimiento" name="DateOfBirth" type="date" value={userForm.DateOfBirth} onChange={handleUserChange} />
+            <AuthInput label="Correo" name="Email" type="email" value={userForm.Email} onChange={handleUserChange} />
+            <AuthInput label="Contraseña" name="Password" type="password" value={userForm.Password} onChange={handleUserChange} />
+            <button
+              type="submit"
+              disabled={loading}
+              className={`w-full py-2 rounded-md text-white font-medium ${loading ? "bg-gray-400" : "bg-blue-600 hover:bg-blue-700"}`}>
+              {loading ? "Enviando..." : "Registrarse"}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/")}
+              className="w-full py-2 rounded-md text-gray-700 font-medium bg-gray-200 hover:bg-gray-300">
+              Volver al inicio
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={handleCompanyRegister} className="space-y-4">
+            <AuthInput label="Nombre de la Empresa" name="CompanyName" value={companyForm.CompanyName} onChange={handleCompanyChange} />
+            <AuthInput label="NIT" name="NIT" value={companyForm.NIT} onChange={handleCompanyChange} />
+            <AuthInput label="Dirección" name="Address" value={companyForm.Address} onChange={handleCompanyChange} />
+            <AuthInput label="Teléfono" name="Phone" value={companyForm.Phone} onChange={handleCompanyChange} />
+            <AuthInput label="Line of Business" name="LineOfBusiness" value={companyForm.LineOfBusiness} onChange={handleCompanyChange} />
+            <AuthInput label="Correo" name="Email" type="email" value={companyForm.Email} onChange={handleCompanyChange} />
+            <AuthInput label="Contraseña" name="Password" type="password" value={companyForm.Password} onChange={handleCompanyChange} />
+            <button
+              type="submit"
+              disabled={loading}
+              className={`w-full py-2 rounded-md text-white font-medium ${loading ? "bg-gray-400" : "bg-blue-600 hover:bg-blue-700"}`}>
+              {loading ? "Enviando..." : "Registrarse"}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/")}
+              className="w-full py-2 rounded-md text-gray-700 font-medium bg-gray-200 hover:bg-gray-300">
+              Volver al inicio
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
 }

@@ -74,7 +74,7 @@ async def disable_company(request: Request, CompanyId: int):
     try:
         async with conn.cursor() as cur:
             await cur.execute(
-                "UPDATE Company SET State='disabled' WHERE CompanyId=%s AND State='approved'",
+                "UPDATE Company SET State='pending' WHERE CompanyId=%s AND State='approved'",
                 (CompanyId,)
             )
             if cur.rowcount == 0:

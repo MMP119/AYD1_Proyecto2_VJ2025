@@ -2,18 +2,18 @@ import { Routes, Route } from "react-router-dom";
 import Login from "../pages/Auth/Login";
 import Register from "../pages/Auth/Register";
 import UserManagement from "../pages/admin/UserManagement";
-import AdminSubscriptionManagement from "../pages/admin/AdminSuscriptionManagement";
-import AdminServiceManagement from "../pages/admin/AdminServiceManagement";
 import AdminDashboard from "../pages/admin/Dashboard";
 import UserDashboard from "../pages/user/Dashboard";
 import ProtectedRoute from "../components/ProtectedRoute";
-import AdminControlPanel from "../pages/admin/AdminControlPanel";
 import AdminReports from "../pages/admin/AdminReports";
 import UserServiceExplorer from "../pages/user/UserServiceExplorer";
 import UserSubscriptionManager from "../pages/user/UserSubscriptionManager";
 import UserPaymentMethods from "../pages/user/UserPaymentMethods";
 import UserExpenseTracking from "../pages/user/UserExpenseTracking";
 import Perfil from "../pages/user/Perfil";
+import CompanyApproval from "../pages/admin/AcceptCompanys";
+import ApprovedCompanies from "../pages/admin/SeeCompanies";
+
 
 //companías
 import CompanyDashboard from "../pages/companys/Dashboard";
@@ -35,38 +35,29 @@ export default function AppRoutes() {
         }
       />
 
+      <Route
+        path="/admin/companies/pending"
+        element={
+          <ProtectedRoute role="admin">
+            <CompanyApproval />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/admin/companies/approved"
+        element={
+          <ProtectedRoute role="admin">
+            <ApprovedCompanies />
+          </ProtectedRoute>
+        }
+      />
+
         <Route
         path="/admin/user-management"
         element={
           <ProtectedRoute role="admin">
             <UserManagement />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/admin/subscription-management"
-        element={
-          <ProtectedRoute role="admin">
-            <AdminSubscriptionManagement />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/admin/service-management"
-        element={
-          <ProtectedRoute role="admin">
-            <AdminServiceManagement />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/admin/control-panel"
-        element={
-          <ProtectedRoute role="admin">
-            <AdminControlPanel />
           </ProtectedRoute>
         }
       />
