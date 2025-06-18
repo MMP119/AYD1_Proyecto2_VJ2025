@@ -184,21 +184,41 @@ async def list_applications(request: Request, UserId: int):
         pool.release(conn)
 
 
-@router.delete("/users/{UserId}/applications/{ApplicationJobId}")#eliminar postulación
+@router.delete("/users/{UserId}/applications/{ApplicationJobId}")  # eliminar postulación y CV
 async def delete_application(request: Request, UserId: int, ApplicationJobId: int):
     """
-    Elimina una postulación del usuario.
+    Elimina una postulación del usuario y también elimina el archivo CV asociado si existe.
     """
     pool, conn = await get_conn(request)
     try:
-        async with conn.cursor() as cur:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Obtener el CVId y la ruta del archivo antes de borrar la postulación
+            await cur.execute("""
+                SELECT ja.CVId, cv.PathArchive
+                FROM JobApplication ja
+                JOIN CV cv ON ja.CVId = cv.CVId
+                WHERE ja.ApplicationJobId = %s AND ja.UserId = %s
+            """, (ApplicationJobId, UserId))
+            cv_info = await cur.fetchone()
+            if not cv_info:
+                raise HTTPException(404, "Postulación no encontrada")
+
+            # Eliminar la postulación
             await cur.execute("""
                 DELETE FROM JobApplication
                 WHERE ApplicationJobId = %s AND UserId = %s
             """, (ApplicationJobId, UserId))
             await conn.commit()
-            if cur.rowcount == 0:
-                raise HTTPException(404, "Postulación no encontrada")
-            return {"message": "Postulación eliminada."}
+
+            # Eliminar el registro del CV y el archivo físico
+            await cur.execute("DELETE FROM CV WHERE CVId = %s", (cv_info["CVId"],))
+            await conn.commit()
+
+            # Eliminar el archivo físico si existe
+            file_path = os.path.join(os.getcwd(), cv_info["PathArchive"])
+            if os.path.exists(file_path):
+                os.remove(file_path)
+
+            return {"message": "Postulación y CV eliminados correctamente."}
     finally:
         pool.release(conn)

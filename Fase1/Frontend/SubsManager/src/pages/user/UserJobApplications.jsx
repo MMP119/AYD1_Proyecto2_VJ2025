@@ -24,6 +24,7 @@ export default function UserJobApplications() {
 
     const [applications, setApplications] = useState([]);
     const [mensaje, setMensaje] = useState({ text: "", type: "" });
+    const [loading, setLoading] = useState(true); // Nuevo estado de carga
     const navigate = useNavigate();
 
     // Función auxiliar para formatear cadenas de fecha
@@ -71,9 +72,11 @@ export default function UserJobApplications() {
         const fetchApplications = async () => {
             if (!user || !user.id) {
                 setMensaje({ text: "Usuario no autenticado.", type: "error" });
+                setLoading(false); // Detener la carga si no hay usuario
                 return;
             }
             try {
+                setLoading(true); // Iniciar la carga
                 const response = await fetch(`${url_fetch}/users/${user.id}/applications`);
                 if (!response.ok) {
                     throw new Error('Error al obtener las postulaciones');
@@ -83,12 +86,36 @@ export default function UserJobApplications() {
             } catch (error) {
                 console.error("Error al cargar las postulaciones:", error);
                 setMensaje({ text: "Error al cargar las postulaciones.", type: "error" });
+            } finally {
+                setLoading(false); // Siempre detener la carga al finalizar la operación
             }
         };
         if (user && user.id) {
             fetchApplications();
+        } else {
+            setLoading(false);
+            setApplications([]);
         }
     }, [user]);
+
+    // Función para eliminar una postulación
+    const handleDeleteApplication = async (applicationId) => {
+        if (!user || !user.id) return;
+        if (!window.confirm("¿Estás seguro de eliminar esta postulación?")) return;
+        try {
+            const response = await fetch(
+                `${url_fetch}/users/${user.id}/applications/${applicationId}`,
+                { method: "DELETE" }
+            );
+            if (!response.ok) {
+                throw new Error("No se pudo eliminar la postulación.");
+            }
+            setApplications(applications.filter(app => app.ApplicationJobId !== applicationId));
+            setMensaje({ text: "Postulación eliminada correctamente.", type: "success" });
+        } catch (error) {
+            setMensaje({ text: "Error al eliminar la postulación.", type: "error" });
+        }
+    };
 
     return (
         <DashboardLayout>
@@ -97,59 +124,66 @@ export default function UserJobApplications() {
                 <p className="text-gray-600">Revisa el estado de los trabajos a los que has aplicado.</p>
             </div>
 
-            {/* Mostrar las postulaciones */}
-            <div className="overflow-x-auto">
-                <table className="min-w-full border rounded-lg bg-white">
-                    <thead className="bg-gray-100">
-                        <tr>
-                            <th className="py-2 px-4 text-left">Trabajo</th>
-                            <th className="py-2 px-4 text-left">Empresa</th>
-                            <th className="py-2 px-4 text-left">Ubicación</th>
-                            <th className="py-2 px-4 text-center">Fecha de Aplicación</th>
-                            <th className="py-2 px-4 text-center">Última Actualización</th>
-                            <th className="py-2 px-4 text-center">Estado</th>
-                            <th className="py-2 px-4 text-center">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {applications.length > 0 ? (
-                            applications.map((app) => {
-                                const statusInfo = getStatusDisplay(app.ApplicationStatus);
-                                return (
-                                    <tr key={app.ApplicationJobId} className="border-t">
-                                        <td className="py-2 px-4">{app.JobName}</td>
-                                        <td className="py-2 px-4">{app.CompanyName}</td>
-                                        <td className="py-2 px-4">{app.Location}</td>
-                                        <td className="py-2 px-4 text-center">{formatDate(app.ApplicationDate)}</td>
-                                        <td className="py-2 px-4 text-center">{formatDate(app.LastUpdateDate)}</td>
-                                        <td className="py-2 px-4 text-center">
-                                            <span
-                                                className={`px-2 py-1 rounded-full text-xs font-semibold ${statusInfo.className}`}
-                                            >
-                                                {statusInfo.text}
-                                            </span>
-                                        </td>
-                                        <td className="py-2 px-4 text-center">
-                                            <button
-                                                onClick={() => handleViewDetails(app.ApplicationJobId, app.JobId)}
-                                                className="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600 text-sm"
-                                            >
-                                                Ver Detalles
-                                            </button>
-                                        </td>
-                                    </tr>
-                                );
-                            })
-                        ) : (
+            {/* Mensaje de carga o tabla de postulaciones */}
+            {loading ? (
+                <div className="text-center py-8 text-gray-500">
+                    Cargando postulaciones...
+                </div>
+            ) : (
+                <div className="overflow-x-auto">
+                    <table className="min-w-full border rounded-lg bg-white">
+                        <thead className="bg-gray-100">
                             <tr>
-                                <td colSpan="7" className="py-4 px-4 text-center text-gray-500">
-                                    No has aplicado a ningún trabajo aún.
-                                </td>
+                                <th className="py-2 px-4 text-left">Trabajo</th>
+                                <th className="py-2 px-4 text-left">Empresa</th>
+                                <th className="py-2 px-4 text-left">Ubicación</th>
+                                <th className="py-2 px-4 text-center">Fecha de Aplicación</th>
+                                <th className="py-2 px-4 text-center">Última Actualización</th>
+                                <th className="py-2 px-4 text-center">Estado</th>
+                                <th className="py-2 px-4 text-center">Acciones</th>
                             </tr>
-                        )}
-                    </tbody>
-                </table>
-            </div>
+                        </thead>
+                        <tbody>
+                            {applications.length > 0 ? (
+                                applications.map((app) => {
+                                    const statusInfo = getStatusDisplay(app.ApplicationStatus);
+                                    return (
+                                        <tr key={app.ApplicationJobId} className="border-t">
+                                            <td className="py-2 px-4">{app.JobName}</td>
+                                            <td className="py-2 px-4">{app.CompanyName}</td>
+                                            <td className="py-2 px-4">{app.Location}</td>
+                                            <td className="py-2 px-4 text-center">{formatDate(app.ApplicationDate)}</td>
+                                            <td className="py-2 px-4 text-center">{formatDate(app.LastUpdateDate)}</td>
+                                            <td className="py-2 px-4 text-center">
+                                                <span
+                                                    className={`px-2 py-1 rounded-full text-xs font-semibold ${statusInfo.className}`}
+                                                >
+                                                    {statusInfo.text}
+                                                </span>
+                                            </td>
+                                            <td className="py-2 px-4 text-center">
+                                                <button
+                                                    onClick={() => handleDeleteApplication(app.ApplicationJobId)}
+                                                    className="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600 text-sm"
+                                                >
+                                                    Eliminar
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    );
+                                })
+                            ) : (
+                                <tr>
+                                    <td colSpan="7" className="py-4 px-4 text-center text-gray-500">
+                                        No has aplicado a ningún trabajo aún.
+                                    </td>
+                                </tr>
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+
 
             {/* Mostrar mensaje de éxito o error */}
             {mensaje.text && (
