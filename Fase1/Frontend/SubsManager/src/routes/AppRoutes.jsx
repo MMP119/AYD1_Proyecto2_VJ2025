@@ -9,7 +9,7 @@ import UserDashboard from "../pages/user/Dashboard";
 import ProtectedRoute from "../components/ProtectedRoute";
 import AdminControlPanel from "../pages/admin/AdminControlPanel";
 import AdminReports from "../pages/admin/AdminReports";
-import UserServiceExplorer from "../pages/user/UserServiceExplorer";
+import UserJobOffers from "../pages/user/UserJobOffers";
 import UserSubscriptionManager from "../pages/user/UserSubscriptionManager";
 import UserPaymentMethods from "../pages/user/UserPaymentMethods";
 import UserExpenseTracking from "../pages/user/UserExpenseTracking";
@@ -92,10 +92,10 @@ export default function AppRoutes() {
       />
 
         <Route
-        path="/user/service-explorer"
+        path="/user/job-offers"
         element={
           <ProtectedRoute role="user">
-            <UserServiceExplorer />
+            <UserJobOffers/>
           </ProtectedRoute>
         }
       />

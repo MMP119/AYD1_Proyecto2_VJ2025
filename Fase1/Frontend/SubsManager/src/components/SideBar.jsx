@@ -18,7 +18,7 @@ export default function Sidebar() {
   }else if (user?.role === "user"){  
     links = [
         { path: "/user/dashboard", label: "Dashboard" },
-        { path: "/user/service-explorer", label: "Explorar Servicios" },
+        { path: "/user/job-offers", label: "Ofertas de trabajo" },
         { path: "/user/subscription", label: "Mis Suscripciones" },
         { path: "/user/payment-methods", label: "Métodos de Pago" },
         { path: "/user/expense-tracking", label: "Seguimiento de Gastos" },
