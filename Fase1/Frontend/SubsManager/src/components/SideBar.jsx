@@ -17,10 +17,8 @@ export default function Sidebar() {
   }else if (user?.role === "user"){  
     links = [
         { path: "/user/dashboard", label: "Dashboard" },
-        { path: "/user/service-explorer", label: "Explorar Servicios" },
-        { path: "/user/subscription", label: "Mis Suscripciones" },
-        { path: "/user/payment-methods", label: "Métodos de Pago" },
-        { path: "/user/expense-tracking", label: "Seguimiento de Gastos" },
+        { path: "/user/job-offers", label: "Ofertas de trabajo" },
+        { path: "/user/job-applications", label: "Mis Postulaciones" },
         { path: "/user/profile", label: "Perfil" },
     ] 
   }else if (user?.role === "company") {

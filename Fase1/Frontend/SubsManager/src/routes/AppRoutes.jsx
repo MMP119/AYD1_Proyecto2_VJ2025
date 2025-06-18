@@ -6,10 +6,8 @@ import AdminDashboard from "../pages/admin/Dashboard";
 import UserDashboard from "../pages/user/Dashboard";
 import ProtectedRoute from "../components/ProtectedRoute";
 import AdminReports from "../pages/admin/AdminReports";
-import UserServiceExplorer from "../pages/user/UserServiceExplorer";
-import UserSubscriptionManager from "../pages/user/UserSubscriptionManager";
-import UserPaymentMethods from "../pages/user/UserPaymentMethods";
-import UserExpenseTracking from "../pages/user/UserExpenseTracking";
+import UserJobOffers from "../pages/user/UserJobOffers";
+import UserJobApplications from "../pages/user/UserJobApplications";
 import Perfil from "../pages/user/Perfil";
 import CompanyApproval from "../pages/admin/AcceptCompanys";
 import ApprovedCompanies from "../pages/admin/SeeCompanies";
@@ -83,37 +81,19 @@ export default function AppRoutes() {
       />
 
         <Route
-        path="/user/service-explorer"
+        path="/user/job-offers"
         element={
           <ProtectedRoute role="user">
-            <UserServiceExplorer />
+            <UserJobOffers/>
           </ProtectedRoute>
         }
       />
 
       <Route
-        path="/user/subscription"
+        path="/user/job-applications"
         element={
           <ProtectedRoute role="user">
-            <UserSubscriptionManager />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/user/payment-methods"
-        element={
-          <ProtectedRoute role="user">
-            <UserPaymentMethods />
-          </ProtectedRoute>
-        }
-      />
-
-      <Route
-        path="/user/expense-tracking"
-        element={
-          <ProtectedRoute role="user">
-            <UserExpenseTracking />
+            <UserJobApplications/>
           </ProtectedRoute>
         }
       />
