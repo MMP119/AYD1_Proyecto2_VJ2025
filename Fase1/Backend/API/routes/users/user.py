@@ -161,7 +161,6 @@ async def apply_job(request: Request, JobId: int, data: ApplicationCreate):
         pool.release(conn)
 
 
-
 @router.get("/users/{UserId}/applications", response_model=List[dict]) #listar postulaciones
 async def list_applications(request: Request, UserId: int):
     """
@@ -220,5 +219,23 @@ async def delete_application(request: Request, UserId: int, ApplicationJobId: in
                 os.remove(file_path)
 
             return {"message": "Postulación y CV eliminados correctamente."}
+    finally:
+        pool.release(conn)
+
+
+@router.get("/jobs/{JobId}/applications/check")
+async def check_application(request: Request, JobId: int, user_id: int):
+    """
+    Verifica si el usuario ya aplicó a la oferta.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor() as cur:
+            await cur.execute("""
+                SELECT 1 FROM JobApplication
+                WHERE UserId = %s AND JobId = %s
+            """, (user_id, JobId))
+            exists = await cur.fetchone()
+            return {"exists": bool(exists)}
     finally:
         pool.release(conn)

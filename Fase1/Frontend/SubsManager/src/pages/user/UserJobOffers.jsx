@@ -83,6 +83,21 @@ export default function UserJobOffers() {
             return;
         }
 
+        // 0. Validar si ya existe una postulación antes de subir el CV
+        try {
+            const checkRes = await fetch(`${url_fetch}/jobs/${selectedJob.JobId}/applications/check?user_id=${user.id}`);
+            if (checkRes.ok) {
+                const checkData = await checkRes.json();
+                if (checkData.exists) {
+                    alert("Ya has aplicado a este trabajo.");
+                    return;
+                }
+            }
+        } catch (error) {
+            alert("Error al validar postulación: " + error.message);
+            return;
+        }
+
         // 1. Subir el CV
         const formData = new FormData();
         formData.append("file", cvFile);
@@ -115,8 +130,13 @@ export default function UserJobOffers() {
                     CVId: cvId,
                 }),
             });
+        
             if (!applyRes.ok) {
-                throw new Error("Error al aplicar a la oferta");
+                const errorData = await applyRes.json();
+                if (errorData.detail) {
+                    throw new Error(errorData.detail);
+                }
+                throw new Error("Problemas al aplicar a la oferta");
             }
             alert(`¡Aplicación para ${selectedJob.JobName} enviada con éxito!`);
             closeModal();
