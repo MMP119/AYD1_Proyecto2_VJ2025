@@ -39,11 +39,5 @@ uvicorn API.main:app --reload
 Desde la carpeta `Backend/API`:
 
 ```bash
-pytest -q
-```
-
-Opcionalmente, para más detalles:
-
-```bash
-pytest --disable-warnings --maxfail=1
+pytest -v
 ```

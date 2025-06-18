@@ -9,20 +9,16 @@ export default function Sidebar() {
   if (user?.role === "admin") {
     links = [
         { path: "/admin/dashboard", label: "Dashboard" },
+        { path: "/admin/companies/pending", label: "Empresas Pendientes" },
+        { path: "/admin/companies/approved", label: "Empresas Aprobadas" },
         { path: "/admin/user-management", label: "Gestión de Usuarios" },
-        { path: "/admin/subscription-management", label: "Gestión de Suscripciones" },
-        { path: "/admin/service-management", label: "Gestión de Servicios" },
-        { path: "/admin/control-panel", label: "Panel de Control" },
         { path: "/admin/reports", label: "Reportes" },
       ]
   }else if (user?.role === "user"){  
     links = [
         { path: "/user/dashboard", label: "Dashboard" },
-        { path: "/user/service-explorer", label: "Explorar Servicios" },
-        { path: "/user/subscription", label: "Mis Suscripciones" },
-        { path: "/user/payment-methods", label: "Métodos de Pago" },
-        { path: "/user/expense-tracking", label: "Seguimiento de Gastos" },
-        { path: "/user/profile", label: "Perfil" },
+        { path: "/user/job-offers", label: "Ofertas de trabajo" },
+        { path: "/user/job-applications", label: "Mis Postulaciones" },
     ] 
   }else if (user?.role === "company") {
     links = [

@@ -75,7 +75,7 @@
   "status": "success", 
   "message": "Inicio de sesión exitoso",
   "entidad": "User",
-  "UserId": "1",
+  "Id": "1",
   "Name": "xxxx",
   "LastName": "xxxx",
   "CUI": "xxxx",
@@ -94,7 +94,7 @@
   "status": "success", 
   "message": "Inicio de sesión exitoso",
   "entidad": "Company",
-  "CompanyId": "xxxx",
+  "Id": "xxxx",
   "CompanyName": "xxxx",
   "NIT": "xxxx",
   "Address": "xxxx",
@@ -112,7 +112,7 @@
   "status": "success", 
   "message": "Inicio de sesión exitoso",
   "entidad": "Administrator",
-  "AdminId": "xxxx",
+  "Id": "xxxx",
   "User": "xxxx",
   "Email": "xxxx",
 }
@@ -123,7 +123,7 @@
 
 ### 1. Listar empresas pendientes
 
-**GET** `/admin/companies/pending`
+**GET** `/companies/pending`
 **Response 200**
 
 ```json
@@ -153,7 +153,7 @@
 
 ### 2. Aprobar o rechazar empresa
 
-**POST** `/admin/companies/{CompanyId}/decision`
+**POST** `/companies/{CompanyId}/decision`
 *Request JSON*
 
 El request que se envía debe ser el estado true o false, esto depende si desde el fontend se envía si se quiere activar o desactivar una empresa.
@@ -178,7 +178,7 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
 
 ### 3. Ver empresas aprobadas
 
-**GET** `/admin/companies/approved`
+**GET** `/companies/approved`
 **Response 200**
 
 ```json
@@ -208,7 +208,7 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
 
 ### 4. Dar de baja (desactivar) empresa
 
-**DELETE** `/admin/companies/{CompanyId}`
+**DELETE** `/companies/{CompanyId}`
 **Response 200**
 
 ```json
@@ -221,7 +221,7 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
 
 ### 5. Listar todos los usuarios
 
-**GET** `/admin/users`
+**GET** `/users`
 **Response 200**
 
 ```json
@@ -257,7 +257,7 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
 
 ### 6. Dar de baja (desactivar) usuario
 
-**DELETE** `/admin/users/{UserId}`
+**DELETE** `/users/{UserId}`
 **Response 200**
 
 ```json
@@ -270,7 +270,7 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
 
 ### 7. Generar reportes
 
-**GET** `/admin/reports?type=top_companies`
+**GET** `/reports?type=top_companies`
 **Response 200**
 
 ```json
@@ -283,7 +283,7 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
 }
 ```
 
-**GET** `/admin/reports?type=top_categories`
+**GET** `/reports?type=top_categories`
 **Response 200**
 
 ```json
@@ -307,27 +307,6 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
 ```json
 [
   {
-    "JobName": "Analista IT",
-    "CompanyName": "MiConsultora",
-    "Location": "Ciudad de Guatemala",
-    "Salary": 5000.00
-  },
-  {
-    "JobName": "Desarrollador Frontend",
-    "CompanyName": "InnovaLab",
-    "Location": "Quetzaltenango",
-    "Salary": 4500.00
-  }
-]
-```
----  
-
-### 2. GET `/jobs/{JobId}`
-**Descripción**: Obtiene el detalle completo de una oferta específica, incluyendo área, tipo de contrato, modo de trabajo, descripción y requisitos.
-**Response 200**
-
-```json
-{
   "JobId": 101,
   "JobName": "Analista IT",
   "CompanyName": "MiConsultora",
@@ -345,8 +324,24 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
     "MaximunAge": 40
   },
   "PublicationDate": "2025-06-13T12:00:00Z"
+  }
+]
+```
+
+---  
+
+### 2. GET `/jobs/{JobId}/applications/check?user_id={UserId}`
+**Descripción**: Verifica si un usuario ya ha aplicado a una oferta específica.
+**Response 200**
+
+```json
+{
+  "exists": true
 }
 ```
+- `exists: true` si el usuario ya aplicó a la vacante.
+- `exists: false` si el usuario NO ha aplicado a la vacante.
+
 ---  
 
 ### 3. POST `/users/{UserId}/cv`
@@ -419,6 +414,7 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
   "message": "Postulación eliminada."
 }
 ```
+
 ---
 
 ## D. FUNCIONALIDADES DE EMPRESAS
