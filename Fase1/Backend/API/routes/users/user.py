@@ -56,40 +56,6 @@ async def list_jobs(request: Request):
         pool.release(conn)
 
 
-@router.get("/jobs/{JobId}", response_model=dict) # detalle de una oferta
-async def get_job(request: Request, JobId: int):
-    """
-    Devuelve detalle extendido de una oferta.
-    """
-    pool, conn = await get_conn(request)
-    try:
-        async with conn.cursor(aiomysql.DictCursor) as cur:
-            await cur.execute("""
-                SELECT j.JobId, j.CompanyId, j.AreaId, a.AreaName, j.JobName,
-                    j.Location, j.Salary, j.TypeOfContract, j.WorkDay,
-                    j.Mode, j.Description, j.PublicationDate, j.State
-                FROM Job j
-                JOIN Area a ON j.AreaId = a.AreaId
-                WHERE j.JobId = %s
-            """, (JobId,))
-            job = await cur.fetchone()
-            if not job:
-                raise HTTPException(404, "Vacante no encontrada")
-            # Traer requerimientos
-            await cur.execute("""
-                SELECT MinimumEducation, YearsOfExperience, languages,
-                    MinimunAge, MaximunAge
-                FROM PositionRequirement
-                WHERE JobId = %s
-            """, (JobId,))
-            reqs = await cur.fetchone()
-            job["Requirements"] = reqs or {}
-            return job
-    finally:
-        pool.release(conn)
-
-
-
 @router.post("/users/{UserId}/cv", status_code=201, response_model=dict)
 async def upload_cv(request: Request, UserId: int, file: UploadFile = File(...)):
     """
