@@ -14,7 +14,7 @@ CREATE TABLE User (
     DateOfBirth DATE,
     Email VARCHAR(100) UNIQUE,
     PasswordHash VARCHAR(255),
-    Active ENUM('Active','Disabled') DEFAULT 'Disabled',
+    Active ENUM('Active','Disabled') DEFAULT 'Active',
     RegistrationDate DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 
