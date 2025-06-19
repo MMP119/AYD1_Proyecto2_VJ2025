@@ -4,17 +4,17 @@ import { useAuth } from "../../context/AuthContext"; // Importamos el hook de au
 import url_fetch from '../../enviroment';
 
 export default function JobHistory() {
-  const { companyId } = useAuth(); // Accedemos al companyId desde el contexto
+  const { user } = useAuth(); // Accedemos al user desde el contexto
   const [jobsHistory, setJobsHistory] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   // Cargar historial de trabajos
   useEffect(() => {
-    if (companyId) { // Asegurarnos de que tenemos un companyId antes de hacer la solicitud
+    if (user) { // Asegurarnos de que tenemos un user antes de hacer la solicitud
       async function fetchJobsHistory() {
         try {
-          const res = await fetch(`${url_fetch}/companies/${companyId}/jobs/history`);
+          const res = await fetch(`${url_fetch}/companies/${user.id}/jobs/history`);
           if (!res.ok) {
             throw new Error("No se pudieron cargar los puestos de trabajo.");
           }
@@ -28,7 +28,7 @@ export default function JobHistory() {
       }
       fetchJobsHistory();
     }
-  }, [companyId]);
+  }, [user]);
 
   return (
     <DashboardLayout>

@@ -2,10 +2,11 @@ import { ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import DashboardLayout from "../../components/DashboardLayout";
 import url_fetch from '../../enviroment';
-import { useAuth } from "../../context/AuthContext"; // Importamos el hook de autenticación
+import { useAuth } from "../../context/AuthContext";
+
 
 export default function Dashboard() {
-  const { companyId } = useAuth(); // Accedemos al companyId desde el contexto
+  const { user } = useAuth(); // Accedemos al company desde el contexto
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -13,10 +14,10 @@ export default function Dashboard() {
 
   // Cargar aplicaciones recibidas
   useEffect(() => {
-    if (companyId) { // Asegurarnos de que tenemos un companyId antes de hacer la solicitud
+    if (user) { // Asegurarnos de que tenemos un company antes de hacer la solicitud
       async function fetchApplications() {
         try {
-          const res = await fetch(`${url_fetch}/companies/${companyId}/applications`);
+          const res = await fetch(`${url_fetch}/companies/${user.id}/applications`);
           if (!res.ok) {
             throw new Error("No se pudieron cargar las aplicaciones.");
           }
@@ -30,12 +31,12 @@ export default function Dashboard() {
       }
       fetchApplications();
     }
-  }, [companyId]);
+  }, [user]);
 
   // Obtener detalles de la aplicación
   const handleViewApplication = async (applicationJobId) => {
     try {
-      const res = await fetch(`${url_fetch}/companies/${companyId}/applications/${applicationJobId}`);
+      const res = await fetch(`${url_fetch}/companies/${user.id}/applications/${applicationJobId}`);
       if (!res.ok) {
         throw new Error("No se pudo obtener el detalle de la aplicación.");
       }
@@ -49,7 +50,7 @@ export default function Dashboard() {
   // Función para cambiar el estado de la aplicación
   const handleChangeState = async (applicationId, newState) => {
     try {
-      const res = await fetch(`${url_fetch}/companies/${companyId}/applications/${applicationId}`, {
+      const res = await fetch(`${url_fetch}/companies/${user.id}/applications/${applicationId}`, {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
