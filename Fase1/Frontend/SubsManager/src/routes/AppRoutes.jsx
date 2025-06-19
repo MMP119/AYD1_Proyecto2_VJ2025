@@ -14,6 +14,10 @@ import ApprovedCompanies from "../pages/admin/SeeCompanies";
 
 //companías
 import CompanyDashboard from "../pages/companys/Dashboard";
+import CompanyApplicationsManagement from "../pages/companys/AplicationsManagment";
+import CompanyAttendApplication from "../pages/companys/AttendApplication";
+import CompanyPostJob from "../pages/companys/PostJob";
+import CompanyJobHistory from "../pages/companys/JobHistory";
 
 export default function AppRoutes() {
   return (
@@ -103,10 +107,48 @@ export default function AppRoutes() {
         path="/company/dashboard"
         element={
           <ProtectedRoute role="company">
-            <CompanyDashboard />
+            <CompanyDashboard/>
           </ProtectedRoute>
         }
       />
+
+      {/* Add more company routes as needed */}
+      <Route
+        path="/company/applicationsmanagment"
+        element={
+          <ProtectedRoute role="company">
+            <CompanyApplicationsManagement/>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/company/attendapplication"
+        element={
+          <ProtectedRoute role="company">
+            <CompanyAttendApplication/>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/company/joboffers"
+        element={
+          <ProtectedRoute role="company">
+            <CompanyPostJob/>
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/company/jobhistory"  
+        element={
+          <ProtectedRoute role="company">
+            <CompanyJobHistory />
+          </ProtectedRoute>
+        }
+      />
+
       
     </Routes>
   );

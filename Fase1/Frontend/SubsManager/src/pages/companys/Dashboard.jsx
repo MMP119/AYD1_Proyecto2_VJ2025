@@ -11,10 +11,10 @@ export default function Dashboard() {
           </div>
           <div>
             <h1 className="text-2xl font-bold text-green-800">
-              ¡Bienvenid@ al dashboard de compañías!
+              ¡Bienvenid@ al dashboard de companias!
             </h1>
             <p className="text-green-700 text-sm mt-1">
-              Aquí puedes administrar tus distintos servicios de manera eficiente, segura y centralizada. 
+              Aquí puedes revisar y administrar usuarios y suscripciones.
             </p>
           </div>
         </div>
