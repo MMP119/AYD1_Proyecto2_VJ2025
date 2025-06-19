@@ -63,10 +63,17 @@ export default function Dashboard() {
         setApplications(prev =>
           prev.map(application =>
             application.ApplicationJobId === applicationId
-              ? { ...application, ApplicationStatus: newState }
+              ? { ...application, ApplicationStatus: parseInt(newState) } // Asegúrate de que newState sea un número
               : application
           )
         );
+        // Si el detalle de la aplicación está abierto y es la misma, actualízalo también
+        if (applicationDetails && applicationDetails.ApplicationJobId === applicationId) {
+            setApplicationDetails(prevDetails => ({
+                ...prevDetails,
+                ApplicationStatus: parseInt(newState)
+            }));
+        }
       } else {
         setError("No se pudo actualizar el estado de la aplicación.");
       }
@@ -110,6 +117,7 @@ export default function Dashboard() {
                 <th className="p-2">Fecha</th>
                 <th className="p-2">Nombre del Aplicante</th>
                 <th className="p-2">Puesto al que aplicó</th>
+                <th className="p-2">Estado</th> {/* Agregamos una columna para el estado */}
                 <th className="p-2">Acción</th>
               </tr>
             </thead>
@@ -119,8 +127,9 @@ export default function Dashboard() {
                   <td className="p-2">{application.ApplicationDate}</td>
                   <td className="p-2">{`${application.Name} ${application.LastName}`}</td>
                   <td className="p-2">{application.JobName}</td>
+                  <td className="p-2">{application.ApplicationState}</td> {/* Mostramos el nombre del estado */}
                   <td className="p-2">
-                    {/* Botón para ver detalles de la aplicación */}
+                    {/* Botón para ver detalles de la aplicación siempre visible */}
                     <button
                       onClick={() => handleViewApplication(application.ApplicationJobId)}
                       className="px-2 py-1 bg-blue-500 text-white rounded hover:bg-blue-600 mr-2"
@@ -128,27 +137,37 @@ export default function Dashboard() {
                       Ver Detalles
                     </button>
 
-                    {/* Botones para cambiar el estado */}
-                    <button
-                      onClick={() => handleChangeState(application.ApplicationJobId, "CV visto")}
-                      className="px-2 py-1 bg-yellow-500 text-white rounded hover:bg-yellow-600 mr-2"
-                    >
-                      CV Visto
-                    </button>
+                    {/* Botones condicionales según el estado de la aplicación */}
+                    {application.ApplicationStatus === 1 && ( // Si está en "Postulado"
+                      <button
+                        onClick={() => handleChangeState(application.ApplicationJobId, "2")}
+                        className="px-2 py-1 bg-yellow-500 text-white rounded hover:bg-yellow-600 mr-2"
+                      >
+                        CV Visto
+                      </button>
+                    )}
 
-                    <button
-                      onClick={() => handleChangeState(application.ApplicationJobId, "Finalista")}
-                      className="px-2 py-1 bg-green-500 text-white rounded hover:bg-green-600 mr-2"
-                    >
-                      Finalista
-                    </button>
+                    {application.ApplicationStatus === 2 && ( // Si está en "CV Visto"
+                      <>
+                        <button
+                          onClick={() => handleChangeState(application.ApplicationJobId, "3")}
+                          className="px-2 py-1 bg-green-500 text-white rounded hover:bg-green-600 mr-2"
+                        >
+                          Finalista
+                        </button>
+                        <button
+                          onClick={() => handleChangeState(application.ApplicationJobId, "4")}
+                          className="px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600"
+                        >
+                          No Apto
+                        </button>
+                      </>
+                    )}
 
-                    <button
-                      onClick={() => handleChangeState(application.ApplicationJobId, "No apto")}
-                      className="px-2 py-1 bg-red-500 text-white rounded hover:bg-red-600"
-                    >
-                      No Apto
-                    </button>
+                    {/* Si el estado es 3 (Finalista) o 4 (No Apto), los botones de acción quedan bloqueados/no visibles */}
+                    {(application.ApplicationStatus === 3 || application.ApplicationStatus === 4) && (
+                        <span className="text-gray-500 text-sm">Acciones completadas</span>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -164,10 +183,13 @@ export default function Dashboard() {
           <p><strong>Nombre del Aplicante:</strong> {`${applicationDetails.Name} ${applicationDetails.LastName}`}</p>
           <p><strong>Puesto Aplicado:</strong> {applicationDetails.JobName}</p>
           <p><strong>Fecha de Aplicación:</strong> {applicationDetails.ApplicationDate}</p>
+          <p><strong>Estado Actual:</strong> {applicationDetails.ApplicationState}</p> {/* Mostramos el estado actual aquí también */}
           <p><strong>Correo:</strong> {applicationDetails.Email}</p>
           <p><strong>Ubicación:</strong> {applicationDetails.Location}</p>
           <p><strong>Salario:</strong> {applicationDetails.Salary}</p>
-          <a href={applicationDetails.PathArchive} target="_blank" className="text-blue-600 hover:underline">Ver CV</a>
+          {applicationDetails.PathArchive && (
+            <a href={applicationDetails.PathArchive} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">Ver CV</a>
+          )}
         </div>
       )}
     </DashboardLayout>

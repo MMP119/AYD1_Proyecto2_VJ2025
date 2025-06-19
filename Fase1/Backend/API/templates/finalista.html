@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>¡Eres finalista!</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f7f7f7;
+      color: #333;
+      margin: 0;
+      padding: 0;
+    }
+    .container {
+      max-width: 600px;
+      margin: 40px auto;
+      background-color: #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      overflow: hidden;
+    }
+    .header {
+      background-color: #4caf50;
+      color: white;
+      padding: 20px;
+      text-align: center;
+    }
+    .content {
+      padding: 30px;
+    }
+    .content h1 {
+      margin-top: 0;
+      color: #4caf50;
+    }
+    .button {
+      display: inline-block;
+      margin-top: 20px;
+      padding: 12px 24px;
+      background-color: #4caf50;
+      color: white;
+      text-decoration: none;
+      border-radius: 4px;
+    }
+    .footer {
+      background-color: #f1f1f1;
+      padding: 15px;
+      text-align: center;
+      font-size: 12px;
+      color: #777;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h2>¡Felicidades, {{ name }}!</h2>
+    </div>
+    <div class="content">
+      <h1>Has sido seleccionado como finalista</h1>
+      <p>
+        Nos alegra informarte que tu aplicación ha pasado a la siguiente ronda.
+        Pronto nos pondremos en contacto contigo para los siguientes pasos.
+      </p>
+    </div>
+    <div class="footer">
+      © 2025-Grupo4. Todos los derechos reservados.
+    </div>
+  </div>
+</body>
+</html>
