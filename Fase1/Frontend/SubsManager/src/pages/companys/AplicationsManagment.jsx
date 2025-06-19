@@ -5,17 +5,17 @@ import url_fetch from '../../enviroment';
 import { useAuth } from "../../context/AuthContext"; // Importamos el hook de autenticación
 
 export default function Dashboard() {
-  const { companyId } = useAuth(); // Accedemos al companyId desde el contexto
+  const { user } = useAuth(); // Accedemos al user desde el contexto
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   // Cargar aplicaciones recibidas
   useEffect(() => {
-    if (companyId) { // Asegurarnos de que tenemos un companyId antes de hacer la solicitud
+    if (user) { // Asegurarnos de que tenemos un user antes de hacer la solicitud
       async function fetchApplications() {
         try {
-          const res = await fetch(`${url_fetch}/companies/${companyId}/applications`);
+          const res = await fetch(`${url_fetch}/companies/${user.id}/applications`);
           if (!res.ok) {
             throw new Error("No se pudieron cargar las aplicaciones.");
           }
@@ -29,7 +29,7 @@ export default function Dashboard() {
       }
       fetchApplications();
     }
-  }, [companyId]);
+  }, [user]);
 
   return (
     <DashboardLayout>

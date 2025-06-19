@@ -107,7 +107,7 @@ export default function AppRoutes() {
         path="/company/dashboard"
         element={
           <ProtectedRoute role="company">
-            <CompanyDashboard />
+            <CompanyDashboard/>
           </ProtectedRoute>
         }
       />
@@ -117,7 +117,7 @@ export default function AppRoutes() {
         path="/company/applicationsmanagment"
         element={
           <ProtectedRoute role="company">
-            <CompanyApplicationsManagement />
+            <CompanyApplicationsManagement/>
           </ProtectedRoute>
         }
       />
@@ -126,7 +126,7 @@ export default function AppRoutes() {
         path="/company/attendapplication"
         element={
           <ProtectedRoute role="company">
-            <CompanyAttendApplication />
+            <CompanyAttendApplication/>
           </ProtectedRoute>
         }
       />
@@ -135,7 +135,7 @@ export default function AppRoutes() {
         path="/company/joboffers"
         element={
           <ProtectedRoute role="company">
-            <CompanyPostJob />
+            <CompanyPostJob/>
           </ProtectedRoute>
         }
       />

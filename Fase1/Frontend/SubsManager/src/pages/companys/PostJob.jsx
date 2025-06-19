@@ -4,7 +4,7 @@ import { useAuth } from "../../context/AuthContext"; // Importamos el hook de au
 import url_fetch from '../../enviroment'; // URL base para las solicitudes
 
 export default function PublishJob() {
-  const { companyId } = useAuth(); // Accedemos al companyId desde el contexto
+  const { user } = useAuth(); // Accedemos al user desde el contexto
   const [formData, setFormData] = useState({
     JobName: "",
     Location: "",
@@ -23,12 +23,12 @@ export default function PublishJob() {
   const [successMessage, setSuccessMessage] = useState("");
   const [loading, setLoading] = useState(false); // Nueva variable de estado para la carga
 
-  // Verificar si el companyId está disponible antes de intentar enviar el formulario
+  // Verificar si el user está disponible antes de intentar enviar el formulario
   useEffect(() => {
-    if (!companyId) {
+    if (!user) {
       setError("No se pudo obtener el ID de la empresa.");
     }
-  }, [companyId]);
+  }, [user]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -41,18 +41,16 @@ export default function PublishJob() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // Verifica el valor de companyId
-    console.log("CompanyId:", companyId); // Depura el companyId
-
-    if (!companyId) {
+    // Verifica el valor de user
+    if (!user) {
       setError("No se pudo obtener el ID de la empresa.");
-      return; // Evita enviar el formulario si el companyId no está disponible
+      return; // Evita enviar el formulario si el user no está disponible
     }
 
     setLoading(true); // Activar el estado de carga
 
     try {
-      const res = await fetch(`${url_fetch}/companies/${companyId}/jobs`, {
+      const res = await fetch(`${url_fetch}/companies/${user.id}/jobs`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
