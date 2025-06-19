@@ -36,21 +36,34 @@ async def list_received(request: Request, CompanyId: int):
     """
     Lista todas las aplicaciones recibidas para las vacantes de la empresa,
     ordenadas por fecha descendente.
-    Muestra: ApplicationDate, Name, LastName, JobName, ApplicationJobId
+    Muestra: ApplicationDate, Name, LastName, JobName, ApplicationJobId,
+    ApplicationStatus, ApplicationState (nombre legible).
     """
     pool, conn = await get_conn(request)
     try:
         async with conn.cursor(aiomysql.DictCursor) as cur:
             await cur.execute(
                 """
-                SELECT ja.ApplicationJobId, ja.ApplicationDate,
-                       u.Name, u.LastName, j.JobName, ja.CVId
+                SELECT
+                  ja.ApplicationJobId,
+                  ja.ApplicationDate,
+                  ja.ApplicationStatus,
+                  s.StateName   AS ApplicationState,
+                  u.Name,
+                  u.LastName,
+                  j.JobName,
+                  ja.CVId
                 FROM JobApplication ja
-                JOIN Job j ON ja.JobId = j.JobId
-                JOIN User u ON ja.UserId = u.UserId
+                JOIN Job j
+                  ON ja.JobId = j.JobId
+                JOIN `User` u
+                  ON ja.UserId = u.UserId
+                JOIN StatesApplication s
+                  ON ja.ApplicationStatus = s.StateID
                 WHERE j.CompanyId = %s
                 ORDER BY ja.ApplicationDate DESC
-                """, (CompanyId,)
+                """,
+                (CompanyId,)
             )
             return await cur.fetchall()
     finally:
@@ -58,27 +71,43 @@ async def list_received(request: Request, CompanyId: int):
 
 
 
+
 @router.get("/companies/{CompanyId}/applications/{ApplicationJobId}", response_model=dict)
 async def get_application(request: Request, CompanyId: int, ApplicationJobId: int):
     """
-    Obtiene detalle de la aplicación e incluye PathArchive del CV.
+    Obtiene detalle de la aplicación, incluye PathArchive del CV
+    y devuelve tanto el código de estado como su nombre.
     """
     pool, conn = await get_conn(request)
     try:
         async with conn.cursor(aiomysql.DictCursor) as cur:
             await cur.execute(
                 """
-                SELECT ja.ApplicationJobId, ja.ApplicationDate, ja.ApplicationStatus,
-                       u.Name, u.LastName, u.Email,
-                       j.JobName, j.Location, j.Salary,
-                       c.PathArchive
+                SELECT
+                  ja.ApplicationJobId,
+                  ja.ApplicationDate,
+                  ja.ApplicationStatus,
+                  s.StateName AS ApplicationState,
+                  u.Name,
+                  u.LastName,
+                  u.Email,
+                  j.JobName,
+                  j.Location,
+                  j.Salary,
+                  c.PathArchive
                 FROM JobApplication ja
-                JOIN Job j ON ja.JobId = j.JobId
-                JOIN User u ON ja.UserId = u.UserId
-                JOIN CV c ON ja.CVId = c.CVId
+                JOIN Job j
+                  ON ja.JobId = j.JobId
+                JOIN `User` u
+                  ON ja.UserId = u.UserId
+                JOIN CV c
+                  ON ja.CVId = c.CVId
+                JOIN StatesApplication s
+                  ON ja.ApplicationStatus = s.StateID
                 WHERE ja.ApplicationJobId = %s
-                AND j.CompanyId = %s
-                """, (ApplicationJobId, CompanyId)
+                  AND j.CompanyId = %s
+                """,
+                (ApplicationJobId, CompanyId)
             )
             app = await cur.fetchone()
             if not app:
@@ -90,46 +119,74 @@ async def get_application(request: Request, CompanyId: int, ApplicationJobId: in
 
 
 @router.patch("/companies/{CompanyId}/applications/{ApplicationJobId}")
-async def update_application(request: Request, CompanyId: int, ApplicationJobId: int,
-                             data: StatusUpdate, background_tasks: BackgroundTasks):
+async def update_application(
+    request: Request,
+    CompanyId: int,
+    ApplicationJobId: int,
+    data: StatusUpdate,
+    background_tasks: BackgroundTasks
+):
     """
-    Actualiza el estado de la aplicación.
-    Si es finalista (3), envía correo al aplicante.
+    Actualiza el estado de la aplicación (1(Postulado), 2(CV Visto),
+    3(Finalista), 4(Proceso Finalizado)). Si es finalista, envía correo.
     """
     pool, conn = await get_conn(request)
     try:
+        # 1) Actualizar estado y fecha
         async with conn.cursor() as cur:
             await cur.execute(
-                "UPDATE JobApplication SET ApplicationStatus=%s, LastUpdateDate=NOW()"
-                " WHERE ApplicationJobId=%s AND JobId IN (SELECT JobId FROM Job WHERE CompanyId=%s)",
+                """
+                UPDATE JobApplication
+                   SET ApplicationStatus=%s,
+                       LastUpdateDate=NOW()
+                 WHERE ApplicationJobId=%s
+                   AND JobId IN (
+                       SELECT JobId FROM Job WHERE CompanyId=%s
+                   )
+                """,
                 (data.ApplicationStatus, ApplicationJobId, CompanyId)
             )
             if cur.rowcount == 0:
                 raise HTTPException(404, "Aplicación no encontrada o empresa no autorizada")
             await conn.commit()
-        # Enviar correo si es finalista (asumimos Status=3)
+
+        # 2) Si es finalista (codigo 3), obtener datos y enviar correo
         if data.ApplicationStatus == 3:
-            # Obtener email y nombre
-            pool2, conn2 = await get_conn(request)
-            async with conn2.cursor() as cur2:
+            async with conn.cursor() as cur2:
                 await cur2.execute(
-                    "SELECT u.Email, u.Name FROM JobApplication ja"
-                    " JOIN User u ON ja.UserId=u.UserId"
-                    " WHERE ja.ApplicationJobId=%s", (ApplicationJobId,)
+                    """
+                    SELECT u.Email, u.Name
+                      FROM JobApplication ja
+                      JOIN `User` u ON ja.UserId = u.UserId
+                     WHERE ja.ApplicationJobId = %s
+                    """,
+                    (ApplicationJobId,)
                 )
-                user = await cur2.fetchone()
-                if user:
-                    email, name = user
-                    subject = "¡Felicitaciones! Eres finalista"
-                    body = f"Hola {name},\n\nHas sido seleccionado como finalista. Nos pondremos en contacto para los siguientes pasos."
-                    background_tasks.add_task(send_email, email, subject, body)
-            pool2.release(conn2)
-        return {"ApplicationJobId": ApplicationJobId,
-                "status": data.ApplicationStatus,
-                "message": "Estado actualizado y correo enviado."}
+                row = await cur2.fetchone()
+
+            if row:
+                email, name = row
+                subject = "¡Felicitaciones! Eres finalista"
+                # Elegimos plantilla Jinja en 'templates/finalista.html'
+                template_name = "finalista.html"
+                context = {"name": name}
+
+                # Llamada correcta: subject, to, template_name, context
+                background_tasks.add_task(
+                    send_email,
+                    subject,
+                    email,
+                    template_name,
+                    context
+                )
+
+        return {
+            "ApplicationJobId": ApplicationJobId,
+            "status": data.ApplicationStatus,
+            "message": "Estado actualizado y correo enviado."
+        }
     finally:
         pool.release(conn)
-
 
 
 
