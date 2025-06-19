@@ -187,9 +187,15 @@ export default function Dashboard() {
           <p><strong>Correo:</strong> {applicationDetails.Email}</p>
           <p><strong>Ubicación:</strong> {applicationDetails.Location}</p>
           <p><strong>Salario:</strong> {applicationDetails.Salary}</p>
-          {applicationDetails.PathArchive && (
-            <a href={applicationDetails.PathArchive} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">Ver CV</a>
-          )}
+          {/* Botón para descargar el CV */}
+          <a
+            href={`${url_fetch}/applications/${applicationDetails.ApplicationJobId}/cv/download`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block mt-3 px-5 py-1 bg-green-600 text-white rounded hover:bg-green-700"
+          >
+            Descargar CV
+          </a>
         </div>
       )}
     </DashboardLayout>
