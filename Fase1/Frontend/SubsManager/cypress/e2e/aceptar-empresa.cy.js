@@ -12,7 +12,7 @@ describe('Login Administrador', () => {
     cy.contains('dashboard de administrador')
     cy.get('[href="/admin/companies/pending"]').click()
     cy.url().should('include', '/admin/companies/pending')
-
+    cy.get('.bg-green-600').click()
     
     })
 })
