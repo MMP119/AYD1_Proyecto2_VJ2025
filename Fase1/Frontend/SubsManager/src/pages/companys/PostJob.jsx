@@ -1,10 +1,10 @@
 import { useState, useEffect } from "react";
 import DashboardLayout from "../../components/DashboardLayout";
-import { useAuth } from "../../context/AuthContext"; // Importamos el hook de autenticación
-import url_fetch from '../../enviroment'; // URL base para las solicitudes
+import { useAuth } from "../../context/AuthContext";
+import url_fetch from '../../enviroment';
 
 export default function PublishJob() {
-  const { user } = useAuth(); // Accedemos al user desde el contexto
+  const { user } = useAuth();
   const [formData, setFormData] = useState({
     JobName: "",
     Location: "",
@@ -18,10 +18,30 @@ export default function PublishJob() {
     languages: "",
     MinimunAge: "",
     MaximunAge: "",
+    Area: null,
   });
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
-  const [loading, setLoading] = useState(false); // Nueva variable de estado para la carga
+  const [loading, setLoading] = useState(false);
+  const [areas, setAreas] = useState([]); // Estado para almacenar las áreas
+
+  // Efecto para cargar las áreas cuando el componente se monta
+  useEffect(() => {
+    fetch(`${url_fetch}/areas`)
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error("Error al obtener las áreas.");
+        }
+        return response.json();
+      })
+      .then((data) => {
+        setAreas(data); // Actualizamos el estado con las áreas obtenidas
+      })
+      .catch((error) => {
+        console.error("Error al obtener las áreas:", error);
+        setError("No se pudieron cargar las áreas.");
+      });
+  }, []); // El array vacío asegura que se ejecute solo una vez al montar
 
   // Verificar si el user está disponible antes de intentar enviar el formulario
   useEffect(() => {
@@ -41,7 +61,6 @@ export default function PublishJob() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // Verifica el valor de user
     if (!user) {
       setError("No se pudo obtener el ID de la empresa.");
       return; // Evita enviar el formulario si el user no está disponible
@@ -59,14 +78,14 @@ export default function PublishJob() {
       });
 
       if (!res.ok) {
-        throw new Error("Error al publicar el puesto de trabajo.");
+        const errorData = await res.json(); // Intentar leer el mensaje de error del servidor
+        throw new Error(errorData.message || "Error al publicar el puesto de trabajo.");
       }
 
       const data = await res.json();
       setSuccessMessage(data.message || "Vacante publicada con éxito.");
       setError(""); // Limpiar el error si la solicitud fue exitosa
 
-      // Limpiar el formulario
       setFormData({
         JobName: "",
         Location: "",
@@ -80,6 +99,7 @@ export default function PublishJob() {
         languages: "",
         MinimunAge: "",
         MaximunAge: "",
+        Area: null, // Limpiar también el campo de área
       });
     } catch (e) {
       setError(e.message || "Error desconocido.");
@@ -133,6 +153,26 @@ export default function PublishJob() {
           />
         </div>
 
+        {/* Campo para la selección de Área */}
+        <div className="flex flex-col">
+          <label className="font-medium">Área</label>
+          <select
+            name="Area" // El 'name' debe coincidir con la propiedad en formData
+            value={formData.Area || ""}
+            onChange={handleChange}
+            className="p-2 border border-gray-300 rounded"
+            required
+          >
+            <option value="">Selecciona un área</option>
+            {areas.map((area) => (
+              <option key={area.AreaId} value={area.AreaId}>
+                {area.AreaName}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* ... (el resto de tus campos permanecen igual) ... */}
         <div className="flex flex-col">
           <label className="font-medium">Tipo de Contrato</label>
           <select

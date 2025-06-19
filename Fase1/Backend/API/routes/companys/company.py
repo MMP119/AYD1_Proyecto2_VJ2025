@@ -30,6 +30,7 @@ class JobCreate(BaseModel):
     languages: str
     MinimunAge: int
     MaximunAge: int
+    Area: int
 
 class StatusUpdate(BaseModel):
     ApplicationStatus: int
@@ -208,8 +209,7 @@ async def create_job(request: Request, CompanyId: int, data: JobCreate):
                 " (CompanyId, AreaId, JobName, Location, Salary,"
                 " TypeOfContract, WorkDay, Mode, Description)"
                 " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                (CompanyId, data.AreaId if hasattr(data, 'AreaId') else None,
-                 data.JobName, data.Location, data.Salary,
+                (CompanyId, data.Area, data.JobName, data.Location, data.Salary,
                  data.TypeOfContract, data.WorkDay, data.Mode, data.Description)
             )
             job_id = cur.lastrowid
@@ -267,5 +267,20 @@ async def download_cv_by_application(request: Request, ApplicationJobId: int):
             if not os.path.exists(file_path):
                 raise HTTPException(404, "Archivo físico no encontrado")
             return FileResponse(file_path, filename=os.path.basename(file_path), media_type="application/pdf")
+    finally:
+        pool.release(conn)
+
+
+
+@router.get("/areas", response_model=List[dict])
+async def list_areas(request: Request):
+    """
+    Lista todas las áreas disponibles para las vacantes.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute("SELECT AreaId, AreaName FROM Area")
+            return await cur.fetchall()
     finally:
         pool.release(conn)
