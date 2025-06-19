@@ -23,7 +23,10 @@ export default function Sidebar() {
   }else if (user?.role === "company") {
     links = [
         {path: "/company/dashboard", label: "Dashboard" },
-        {path: "modificar", label: "modificar" },
+        {path: "/company/applicationsmanagment", label: "Gestion de aplicaciones" },
+        {path: "/company/attendapplication", label: "Atender Aplicacion" },
+        {path: "/company/joboffers", label: "Ofertas de Trabajo" },
+        {path: "/company/jobhistory", label: "Historial" },
         //acá sigue añadiendo más rutas y labels que son los que se muestran en la barra lateral
     ] 
   }
