@@ -143,8 +143,8 @@ export default function PublishJob() {
             required
           >
             <option value="">Selecciona un tipo</option>
-            <option value="Indefinido">Indefinido</option>
-            <option value="Temporal">Temporal</option>
+            <option value="indefinite">Indefinido</option>
+            <option value="temporary">Temporal</option>
           </select>
         </div>
 
@@ -158,8 +158,8 @@ export default function PublishJob() {
             required
           >
             <option value="">Selecciona una jornada</option>
-            <option value="Tiempo Completo">Tiempo Completo</option>
-            <option value="Medio Tiempo">Medio Tiempo</option>
+            <option value="full time">Tiempo Completo</option>
+            <option value="half-time">Medio Tiempo</option>
           </select>
         </div>
 
@@ -173,9 +173,9 @@ export default function PublishJob() {
             required
           >
             <option value="">Selecciona una modalidad</option>
-            <option value="Presencial">Presencial</option>
-            <option value="Remoto">Remoto</option>
-            <option value="Híbrido">Híbrido</option>
+            <option value="in person">Presencial</option>
+            <option value="remote">Remoto</option>
+            <option value="hybrid">Híbrido</option>
           </select>
         </div>
 
