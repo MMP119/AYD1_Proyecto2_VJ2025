@@ -5,6 +5,10 @@ from datetime import datetime
 from database import get_db_pool
 from mailer import send_email
 import aiomysql
+import os
+from fastapi.responses import FileResponse
+
+
 
 router = APIRouter()
 
@@ -238,5 +242,30 @@ async def history_jobs(request: Request, CompanyId: int):
                 " FROM Job WHERE CompanyId=%s", (CompanyId,)
             )
             return await cur.fetchall()
+    finally:
+        pool.release(conn)
+
+
+@router.get("/applications/{ApplicationJobId}/cv/download")
+async def download_cv_by_application(request: Request, ApplicationJobId: int):
+    """
+    Descarga el CV asociado a una postulación específica.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute("""
+                SELECT cv.PathArchive
+                FROM JobApplication ja
+                JOIN CV cv ON ja.CVId = cv.CVId
+                WHERE ja.ApplicationJobId = %s
+            """, (ApplicationJobId,))
+            row = await cur.fetchone()
+            if not row:
+                raise HTTPException(404, "CV no encontrado para esta postulación")
+            file_path = os.path.join(os.getcwd(), row["PathArchive"])
+            if not os.path.exists(file_path):
+                raise HTTPException(404, "Archivo físico no encontrado")
+            return FileResponse(file_path, filename=os.path.basename(file_path), media_type="application/pdf")
     finally:
         pool.release(conn)
