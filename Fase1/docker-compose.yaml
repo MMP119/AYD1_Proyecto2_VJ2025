@@ -35,6 +35,13 @@ services:
     networks:
       - ayd-net2
 
+  frontend:
+    build:
+      context: ./Frontend/SubsManager
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"  # Mapea el puerto 3000 del contenedor al puerto 3000 de la máquina local
+
 networks:
   ayd-net2:
     driver: bridge

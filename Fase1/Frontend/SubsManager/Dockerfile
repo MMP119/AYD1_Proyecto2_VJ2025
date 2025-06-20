@@ -20,6 +20,7 @@ FROM nginx:alpine
 
 # Copiar el build generado en la etapa anterior
 COPY --from=build /app/dist /usr/share/nginx/html
+COPY ./nginx.conf /etc/nginx/conf.d/default.conf
 
 # Exponer el puerto 80
 EXPOSE 80
