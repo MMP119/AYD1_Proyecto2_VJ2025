@@ -2,7 +2,7 @@
 
 [Documentación Fase 1](/Fase1/Doc/)
 
-## 👥 Equipo de Desarrollo
+## Equipo de Desarrollo
 
 |        **Nombre**         | **Carnet** |
 | :-----------------------: | :--------: |
