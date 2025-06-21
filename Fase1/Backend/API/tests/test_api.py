@@ -74,7 +74,8 @@ def test_all_endpoints(client):
         "YearsOfExperience": 0,
         "languages": "none",
         "MinimunAge": 18,
-        "MaximunAge": 65
+        "MaximunAge": 65,
+        "Area": 1,
     }
     res = client.post(f"/companies/{company_id}/jobs", json=job_post)
     if res.status_code != 201:
