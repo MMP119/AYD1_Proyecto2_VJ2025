@@ -1,0 +1,161 @@
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel
+from typing import List
+from database import get_db_pool
+import aiomysql
+
+router = APIRouter()
+
+async def get_conn(request: Request):
+    pool = await get_db_pool(request.app)
+    conn = await pool.acquire()
+    return pool, conn
+
+class Decision(BaseModel):
+    approved: bool
+
+
+
+@router.get("/companies/pending", response_model=List[dict]) #lista las empresas con state='pending'.
+async def pending_companies(request: Request):
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute("""
+                SELECT CompanyId, CompanyName, NIT, Address, Phone, LineOfBusiness, Email
+                FROM Company
+                WHERE State = 'pending'
+            """)
+            return await cur.fetchall()
+    finally:
+        pool.release(conn)
+
+
+
+@router.post("/companies/{CompanyId}/decision")
+async def decide_company(request: Request, CompanyId: int, data: Decision): #Aprueba o rechaza una empresa pendiente.
+    pool, conn = await get_conn(request)
+    try:
+        new_state = 'approved' if data.approved else 'rejected'
+        async with conn.cursor() as cur:
+            await cur.execute(
+                "UPDATE Company SET State=%s WHERE CompanyId=%s AND State='pending'",
+                (new_state, CompanyId)
+            )
+            if cur.rowcount == 0:
+                raise HTTPException(404, "Empresa no encontrada o ya procesada")
+            await conn.commit()
+        msg = "Empresa aprobada." if data.approved else "Empresa rechazada."
+        return {"CompanyId": CompanyId, "approved": data.approved, "message": msg}
+    finally:
+        pool.release(conn)
+
+
+
+@router.get("/companies/approved", response_model=List[dict]) #Lista todas las empresas con state='approved'.
+async def approved_companies(request: Request):
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute("""
+                SELECT CompanyId, CompanyName, NIT, Address, Phone, LineOfBusiness, Email
+                FROM Company
+                WHERE State = 'approved'
+            """)
+            return await cur.fetchall()
+    finally:
+        pool.release(conn)
+
+
+
+@router.delete("/companies/{CompanyId}")  #da de baja (state='disabled') a una empresa aprobada.
+async def disable_company(request: Request, CompanyId: int):
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor() as cur:
+            await cur.execute(
+                "UPDATE Company SET State='pending' WHERE CompanyId=%s AND State='approved'",
+                (CompanyId,)
+            )
+            if cur.rowcount == 0:
+                raise HTTPException(404, "Empresa no encontrada o no está aprobada")
+            await conn.commit()
+        return {"message": "Empresa desactivada."}
+    finally:
+        pool.release(conn)
+
+
+
+@router.get("/users", response_model=List[dict]) #Lista todos los usuarios registrados
+async def list_users(request: Request):
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute("""
+                SELECT UserId, Name, LastName, CUI, Gender, Address, Phone, DateOfBirth, Email, Active
+                FROM User
+            """)
+            return await cur.fetchall()
+    finally:
+        pool.release(conn)
+
+
+
+@router.delete("/users/{UserId}") #Marca un usuario como 'Disabled'.
+async def disable_user(request: Request, UserId: int):
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor() as cur:
+            await cur.execute(
+                "UPDATE User SET Active='Disabled' WHERE UserId=%s AND Active='Active'",
+                (UserId,)
+            )
+            if cur.rowcount == 0:
+                raise HTTPException(404, "Usuario no encontrado o ya deshabilitado")
+            await conn.commit()
+        return {"message": "Usuario desactivado."}
+    finally:
+        pool.release(conn)
+
+
+
+@router.get("/reports", response_model=dict) #REPORTESSS
+async def reports(request: Request, type: str):
+    """
+    Genera reportes:
+    - top_companies: empresas con más vacantes publicadas.
+    - top_categories: áreas con más aplicaciones.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            if type == "top_companies":
+                await cur.execute("""
+                    SELECT c.CompanyId, c.CompanyName, COUNT(j.JobId) AS jobs_posted
+                    FROM Company c
+                    LEFT JOIN Job j ON c.CompanyId = j.CompanyId
+                    GROUP BY c.CompanyId
+                    ORDER BY jobs_posted DESC
+                    LIMIT 10
+                """)
+                data = await cur.fetchall()
+
+            elif type == "top_categories":
+                await cur.execute("""
+                    SELECT a.AreaId, a.AreaName, COUNT(ja.ApplicationJobId) AS applications_count
+                    FROM Area a
+                    JOIN Job j ON a.AreaId = j.AreaId
+                    JOIN JobApplication ja ON j.JobId = ja.JobId
+                    GROUP BY a.AreaId
+                    ORDER BY applications_count DESC
+                    LIMIT 10
+                """)
+                data = await cur.fetchall()
+
+            else:
+                raise HTTPException(400, "Tipo de reporte inválido")
+
+            return {"type": type, "data": data}
+
+    finally:
+        pool.release(conn)
