@@ -163,7 +163,7 @@ async def register_company(
             )
 
             # codigo verificacion de email
-            code_verification = secrets.token_hex(6).upper()
+            code_verification = secrets.token_hex(4).upper()
 
             await cursor.execute("""
                 INSERT INTO Company (CompanyName, NIT, Address, Phone, LineOfBusiness, Email, PasswordHash, InstallationPhotoPath, EmailVerificationToken)
