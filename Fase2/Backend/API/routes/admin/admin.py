@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from typing import List
 from database import get_db_pool
 import aiomysql
+from datetime import datetime
 
 router = APIRouter()
 
@@ -157,5 +158,53 @@ async def reports(request: Request, type: str):
 
             return {"type": type, "data": data}
 
+    finally:
+        pool.release(conn)
+
+
+
+#------------------ FASE 2 ------------------#
+
+
+# Modelo para respuesta de reporte de empresa
+class CompanyReportResponse(BaseModel):
+    ReportId: int
+    UserId: int
+    UserName: str
+    CompanyId: int
+    CompanyName: str
+    Category: str
+    Reason: str
+    ReportDate: datetime
+    Status: str
+
+# Endpoint para que administradores obtengan los reportes
+@router.get("/company-reports", response_model=List[CompanyReportResponse])
+async def get_company_reports(request: Request):
+    """
+    Lista todos los reportes de empresas, para ser revisados por administradores.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute(
+                """
+                SELECT cr.ReportId,
+                       cr.UserId,
+                       CONCAT(u.Name, ' ', u.LastName) AS UserName,
+                       cr.CompanyId,
+                       c.CompanyName,
+                       cr.Category,
+                       cr.Reason,
+                       cr.ReportDate,
+                       cr.Status
+                FROM CompanyReport cr
+                JOIN User u ON cr.UserId = u.UserId
+                JOIN Company c ON cr.CompanyId = c.CompanyId
+                ORDER BY cr.ReportDate DESC
+                """,
+                )
+            rows = await cur.fetchall()
+            return rows
     finally:
         pool.release(conn)
