@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Request, BackgroundTasks, UploadFile, File
+from fastapi import APIRouter, HTTPException, Request, BackgroundTasks, UploadFile, File, Depends, Form
 from database import get_db_pool
 from pydantic import BaseModel, EmailStr
 import bcrypt
@@ -8,6 +8,8 @@ import secrets
 from datetime import datetime, timedelta
 import aiomysql
 import hashlib
+import re
+import os
 
 router = APIRouter()
 
@@ -29,14 +31,15 @@ class UserRegister(BaseModel):
     Email: str
     Password: str
 
-class CompanyRegister(BaseModel):
-    CompanyName: str
-    NIT: str
-    Address: str
-    Phone: str
-    LineOfBusiness: str
-    Email: str
-    Password: str
+# class CompanyRegister(BaseModel):
+#     CompanyName: str
+#     NIT: str
+#     Address: str
+#     Phone: str
+#     LineOfBusiness: str
+#     Email: str
+#     Password: str
+#     Image: UploadFile
 
 class Login(BaseModel):
     Email: str
@@ -90,42 +93,87 @@ async def register_user(request: Request, data: UserRegister):
 
 
 @router.post("/register/company", status_code=201)
-async def register_company(request: Request, data: CompanyRegister):
+async def register_company(
+    request: Request,
+    CompanyName: str = Form(...),
+    NIT: str = Form(...),
+    Address: str = Form(...),
+    Phone: str = Form(...),
+    LineOfBusiness: str = Form(...),
+    Email: str = Form(...),
+    Password: str = Form(...),
+    Image: UploadFile = File(...)
+):
     pool, conn = await get_db_connection(request)
     try:
+        # Validar que se suba una imagen
+        if Image is None or Image.filename == "":
+            raise HTTPException(
+                status_code=400,
+                detail="Debe subir obligatoriamente una imagen de la empresa."
+            )
+        if not Image.content_type.startswith("image/"):
+            raise HTTPException(
+                status_code=400,
+                detail="El archivo debe ser una imagen."
+            )
+        
+        #  Guardar la imagen en un directorio especifico
+        imgs_dir = "Data/CompanyImages"
+        os.makedirs(imgs_dir, exist_ok=True)
+
+        # Guardar la imagen con un nombre único
+        image_filename = f"{CompanyName}_{secrets.token_hex(8)}.jpg"
+        image_path = os.path.join(imgs_dir, image_filename)
+
+        with open(image_path, "wb") as image_file:
+            content = await Image.read()
+            image_file.write(content)
+        
+        # path relativo para guardar en la base de datos
+        rel_path = os.path.relpath(image_path, os.getcwd())
+
+        # Validar contraseña segura
+        password = Password
+        if (len(password) < 8 or
+            not re.search(r'[a-z]', password) or
+            not re.search(r'[A-Z]', password) or
+            not re.search(r'[0-9]', password)):
+            raise HTTPException(
+                status_code=400,
+                detail="La contraseña debe tener al menos 8 caracteres, una minúscula, una mayúscula y un número."
+            )
+
         async with conn.cursor() as cursor:
-            # verificar existencia de email
-            await cursor.execute("SELECT 1 FROM Company WHERE CompanyName = %s", (data.CompanyName,))
+            await cursor.execute("SELECT 1 FROM Company WHERE CompanyName = %s", (CompanyName,))
             if await cursor.fetchone():
                 raise HTTPException(status_code=400, detail="Nombre de compañía ya registrado")
             
-            await cursor.execute("SELECT 1 FROM Company WHERE NIT = %s", (data.NIT,))
+            await cursor.execute("SELECT 1 FROM Company WHERE NIT = %s", (NIT,))
             if await cursor.fetchone():
                 raise HTTPException(status_code=400, detail="NIT ya registrado")
             
-            # verificar existencia de email
-            await cursor.execute("SELECT 1 FROM Company WHERE Email = %s", (data.Email,))
+            await cursor.execute("SELECT 1 FROM Company WHERE Email = %s", (Email,))
             if await cursor.fetchone():
                 raise HTTPException(status_code=400, detail="Email ya registrado")
 
-            # hashear la contraseña
             hashed_password = bcrypt.hashpw(
-                data.Password.encode('utf-8'),
+                Password.encode('utf-8'),
                 bcrypt.gensalt()
             )
 
-            # insertar empresa
             await cursor.execute("""
-                INSERT INTO Company (CompanyName, NIT, Address, Phone, LineOfBusiness, Email, PasswordHash)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                INSERT INTO Company (CompanyName, NIT, Address, Phone, LineOfBusiness, Email, PasswordHash, InstallationPhotoPath)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             """, (
-                data.CompanyName,
-                data.NIT,
-                data.Address,
-                data.Phone,
-                data.LineOfBusiness,
-                data.Email,
-                hashed_password
+                CompanyName,
+                NIT,
+                Address,
+                Phone,
+                LineOfBusiness,
+                Email,
+                hashed_password,
+                rel_path
             ))
             await conn.commit()
             return {"status": "success", "message": "Empresa registrada exitosamente."}
@@ -133,7 +181,7 @@ async def register_company(request: Request, data: CompanyRegister):
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail="Error interno al registrar empresa:"+ str(e))
+        raise HTTPException(status_code=500, detail="Error interno al registrar empresa:" + str(e))
     finally:
         pool.release(conn)
 
