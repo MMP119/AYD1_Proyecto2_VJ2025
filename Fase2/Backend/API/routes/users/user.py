@@ -5,7 +5,18 @@ from datetime import datetime
 from database import get_db_pool
 import aiomysql
 import os
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
+from io import BytesIO
+from reportlab.lib.pagesizes import letter
+from reportlab.pdfgen import canvas
+
+
+router = APIRouter()
+
+async def get_conn(request: Request):
+    pool = await get_db_pool(request.app)
+    conn = await pool.acquire()
+    return pool, conn
 
 router = APIRouter()
 
@@ -206,3 +217,252 @@ async def check_application(request: Request, JobId: int, user_id: int):
             return {"exists": bool(exists)}
     finally:
         pool.release(conn)
+
+
+#---------------------- FASE 3 -----------------------------------------------------
+
+@router.get("/jobs/{JobId}/print-pdf")
+async def print_job_pdf(request: Request, JobId: int):
+    """
+    Genera un PDF con la oferta de empleo especificada.
+    Campos incluidos:
+      - Nombre del puesto
+      - Ubicación física
+      - Empresa
+      - Sueldo mensual
+      - Tipo de contrato
+      - Jornada laboral
+      - Modalidad de trabajo
+      - Descripción extendida
+      - Requerimientos: educación mínima, años de experiencia, idiomas, rango de edad
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Obtener datos principales del job
+            await cur.execute("""
+                SELECT j.JobName, j.Location, c.CompanyName, j.Salary,
+                       j.TypeOfContract, j.WorkDay, j.Mode, j.Description
+                FROM Job j
+                JOIN Company c ON j.CompanyId = c.CompanyId
+                WHERE j.JobId = %s AND j.State = 'active'
+            """, (JobId,))
+            job = await cur.fetchone()
+            if not job:
+                raise HTTPException(status_code=404, detail="Oferta no encontrada")
+
+            # Obtener requerimientos
+            await cur.execute("""
+                SELECT MinimumEducation, YearsOfExperience, languages,
+                       MinimunAge, MaximunAge
+                FROM PositionRequirement
+                WHERE JobId = %s
+            """, (JobId,))
+            req = await cur.fetchone() or {}
+
+        # Generar PDF en memoria
+        buffer = BytesIO()
+        p = canvas.Canvas(buffer, pagesize=letter)
+        width, height = letter
+        y = height - 50  # margen superior
+
+        # Título
+        p.setFont("Helvetica-Bold", 16)
+        p.drawString(50, y, f"Oferta de Empleo: {job['JobName']}")
+        y -= 30
+
+        p.setFont("Helvetica", 12)
+        # Detalles
+        lines = [
+            f"Empresa: {job['CompanyName']}",
+            f"Ubicación: {job['Location']}",
+            f"Salario mensual: Q{job['Salary']:.2f}",
+            f"Contrato: {job['TypeOfContract']}",
+            f"Jornada: {job['WorkDay']}",
+            f"Modalidad: {job['Mode']}",
+            "",  # línea en blanco
+            "Descripción:", job['Description'],
+            "",  # línea en blanco
+            "Requerimientos:",
+            f"  - Educación mínima: {req.get('MinimumEducation', 'N/A')}",
+            f"  - Años de experiencia: {req.get('YearsOfExperience', 'N/A')}",
+            f"  - Idiomas: {req.get('languages', 'N/A')}",
+            f"  - Rango de edad: {req.get('MinimunAge', 'N/A')} - {req.get('MaximunAge', 'N/A')} años",
+        ]
+        for line in lines:
+            if y < 50:
+                p.showPage()
+                y = height - 50
+                p.setFont("Helvetica", 12)
+            p.drawString(50, y, line)
+            y -= 20
+
+        p.showPage()
+        p.save()
+        buffer.seek(0)
+
+        filename = f"oferta_{JobId}_{datetime.utcnow().strftime('%Y%m%d')}.pdf"
+        return StreamingResponse(buffer, media_type='application/pdf',
+                            headers={"Content-Disposition": f"attachment;filename={filename}"})
+    finally:
+        pool.release(conn)
+
+
+
+# Modelo para crear calificación de empresa
+class CompanyRatingCreate(BaseModel):
+    rating: int
+    comment: Optional[str] = None
+
+@router.post("/users/{UserId}/applications/{ApplicationJobId}/rating", status_code=201, response_model=dict)
+async def rate_company(request: Request, UserId: int, ApplicationJobId: int, data: CompanyRatingCreate):
+    """
+    Permite al usuario calificar a la empresa de una aplicación en estado 'Finalista' o 'Proceso Finalizado'.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Verificar aplicación y estado
+            await cur.execute("""
+                SELECT ja.UserId, sa.StateName, j.CompanyId
+                FROM JobApplication ja
+                JOIN StatesApplication sa ON ja.ApplicationStatus = sa.StateID
+                JOIN Job j ON ja.JobId = j.JobId
+                WHERE ja.ApplicationJobId = %s
+            """, (ApplicationJobId,))
+            row = await cur.fetchone()
+            if not row or row["UserId"] != UserId:
+                raise HTTPException(status_code=404, detail="Aplicación no encontrada")
+            if row["StateName"] not in ('Finalista','Proceso Finalizado'):
+                raise HTTPException(status_code=400, detail="No se puede calificar en este estado de aplicación")
+
+            # Insertar calificación
+            await cur.execute("""
+                INSERT INTO CompanyRating (CompanyId, UserId, Rating, Comment)
+                VALUES (%s, %s, %s, %s)
+            """, (row["CompanyId"], UserId, data.rating, data.comment))
+            await conn.commit()
+            rating_id = cur.lastrowid
+            return {
+                "RatingId": rating_id,
+                "CompanyId": row["CompanyId"],
+                "UserId": UserId,
+                "Rating": data.rating,
+                "Comment": data.comment,
+                "RatingDate": datetime.utcnow().isoformat()
+            }
+    finally:
+        pool.release(conn)
+
+
+
+# Modelo para respuesta de calificación con usuario y puesto
+class CompanyRatingResponse(BaseModel):
+    RatingId: int
+    UserId: int
+    UserName: str
+    JobId: int
+    JobName: str
+    Rating: int
+    Comment: Optional[str]
+    RatingDate: datetime
+
+# Endpoint para ver calificaciones de una empresa (lista completa)
+@router.get("/companies/{CompanyId}/ratings", response_model=List[CompanyRatingResponse])
+async def get_company_ratings(request: Request, CompanyId: int):
+    """
+    Obtiene todas las calificaciones dejadas por los usuarios sobre una empresa,
+    mostrando nombre del usuario y puesto asociado. Lista completa sin paginación.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Verificar existencia de empresa
+            await cur.execute(
+                "SELECT 1 FROM Company WHERE CompanyId = %s", 
+                (CompanyId,)
+            )
+            if not await cur.fetchone():
+                raise HTTPException(status_code=404, detail="Empresa no encontrada")
+
+            # Obtener todas las calificaciones
+            await cur.execute(
+                """
+                SELECT cr.RatingId,
+                       cr.UserId,
+                       CONCAT(u.Name, ' ', u.LastName) AS UserName,
+                       ja.JobId,
+                       j.JobName,
+                       cr.Rating,
+                       cr.Comment,
+                       cr.RatingDate
+                FROM CompanyRating cr
+                JOIN JobApplication ja ON cr.UserId = ja.UserId
+                JOIN Job j ON ja.JobId = j.JobId
+                JOIN User u ON cr.UserId = u.UserId
+                WHERE cr.CompanyId = %s
+                ORDER BY cr.RatingDate DESC
+                """,
+                (CompanyId,)
+            )
+            rows = await cur.fetchall()
+            return rows
+    finally:
+        pool.release(conn)
+
+
+
+
+# Modelo para reporte de empresa
+class CompanyReportCreate(BaseModel):
+    category: str
+    reason: str
+
+
+# Endpoint para reportar empresa
+@router.post(
+    "/users/{UserId}/applications/{ApplicationJobId}/report",
+    status_code=201,
+    response_model=dict
+)
+async def report_company(request: Request, UserId: int, ApplicationJobId: int, data: CompanyReportCreate):
+    """
+    Permite al usuario reportar a la empresa de una aplicación en estado 'Proceso Finalizado'.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute(
+                """
+                SELECT ja.UserId, sa.StateName, j.CompanyId
+                FROM JobApplication ja
+                JOIN StatesApplication sa ON ja.ApplicationStatus = sa.StateID
+                JOIN Job j ON ja.JobId = j.JobId
+                WHERE ja.ApplicationJobId = %s
+                """,
+                (ApplicationJobId,)
+            )
+            row = await cur.fetchone()
+            if not row or row["UserId"] != UserId:
+                raise HTTPException(status_code=404, detail="Aplicación no encontrada")
+            if row["StateName"] != 'Proceso Finalizado':
+                raise HTTPException(status_code=400, detail="Solo se puede reportar al finalizar el proceso")
+
+            await cur.execute(
+                "INSERT INTO CompanyReport (UserId, CompanyId, Category, Reason) VALUES (%s, %s, %s, %s)",
+                (UserId, row["CompanyId"], data.category, data.reason)
+            )
+            await conn.commit()
+            report_id = cur.lastrowid
+            return {
+                "ReportId": report_id,
+                "UserId": UserId,
+                "CompanyId": row["CompanyId"],
+                "Category": data.category,
+                "Reason": data.reason,
+                "ReportDate": datetime.utcnow().isoformat(),
+                "Status": "pending"
+            }
+    finally:
+        pool.release(conn)
+

@@ -96,7 +96,7 @@ CREATE TABLE CV (
     FOREIGN KEY (UserId) REFERENCES User(UserId)
 );
 
--- Tabla de estados de la aplicación (postulado, CV visto, finalista, proceso finalizado)
+-- Tabla de estados de la aplicación (Postulado, CV Visto, Finalista, Proceso Finalizado)
 CREATE TABLE StatesApplication (
     StateID INT AUTO_INCREMENT PRIMARY KEY,
     StateName VARCHAR(30) UNIQUE

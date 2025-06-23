@@ -295,7 +295,6 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
   ]
 }
 ```
-
 ---
 ## C. FUNCIONALIDADES DE USUARIO
 
@@ -414,6 +413,119 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
   "message": "Postulación eliminada."
 }
 ```
+
+## FASE 2 USUARIOS
+
+### 7. GET `/jobs/{JobId}/print-pdf`
+
+**Descripción**: Genera y descarga en PDF la oferta de empleo indicada.
+
+*Parámetros de ruta*
+
+```
+JobId: int
+```
+
+**Response 200**
+
+* Archivo PDF con la información de la oferta.
+
+---
+
+### 8. POST `/users/{UserId}/applications/{ApplicationJobId}/rating`
+
+**Descripción**: Permite al usuario calificar a la empresa tras quedar finalista o completar el proceso.
+
+*Request JSON*
+
+```json
+{
+  "rating": 4,
+  "comment": "Buen proceso, comunicación clara."
+}
+```
+
+**Response 201**
+
+```json
+{
+  "RatingId": 27,
+  "CompanyId": 5,
+  "UserId": 12,
+  "Rating": 4,
+  "Comment": "Buen proceso, comunicación clara.",
+  "RatingDate": "2025-06-23T14:35:22.123456"
+}
+```
+
+---
+
+### 9. GET `/companies/{CompanyId}/ratings`
+
+**Descripción**: Devuelve todas las calificaciones que han dejado los usuarios a una empresa, indicando quién calificó y el puesto.
+
+*Parámetros de ruta*
+
+```
+CompanyId: int
+```
+
+**Response 200**
+
+```json
+[
+  {
+    "RatingId": 42,
+    "UserId": 12,
+    "UserName": "jorgue",
+    "JobId": 34,
+    "JobName": "Desarrollador Go",
+    "Rating": 5,
+    "Comment": "Proceso muy ágil y cordial",
+    "RatingDate": "2025-06-23T14:35:22.123456"
+  },
+  {
+    "RatingId": 43,
+    "UserId": 15,
+    "UserName": "Juan Pérez",
+    "JobId": 37,
+    "JobName": "Analista QA",
+    "Rating": 3,
+    "Comment": "Cumplieron pero tardaron en responder.",
+    "RatingDate": "2025-06-22T10:12:05.000000"
+  }
+]
+```
+
+---
+
+### 10. POST `/users/{UserId}/applications/{ApplicationJobId}/report`
+
+**Descripción**: Envía un reporte contra la empresa después de finalizar el proceso de selección.
+
+*Request JSON*
+
+```json
+{
+  "category": "ética",
+  "reason": "No respondieron en tiempo y faltó profesionalismo."
+}
+```
+
+**Response 201**
+
+```json
+{
+  "ReportId": 17,
+  "UserId": 12,
+  "CompanyId": 5,
+  "Category": "ética",
+  "Reason": "No respondieron en tiempo y faltó profesionalismo.",
+  "ReportDate": "2025-06-23T15:10:05.123456",
+  "Status": "pending"
+}
+```
+
 
 ---
 
