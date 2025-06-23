@@ -12,6 +12,14 @@ RUN pip install --no-cache-dir --prefix=/install/deps -r requirements.txt
 # Etapa 2: Imagen final
 FROM python:3.13.2-slim
 
+# configurar UID y GUI como argumentos para el build
+ARG UID=1000
+ARG GID=1000
+
+# crear grupo y usuario sin contraseña
+RUN addgroup --gid $GID appgroup && \
+    adduser --uid $UID --gid $GID --disabled-password --gecos "" appuser
+
 WORKDIR /app
 
 # Copiar dependencias desde el builder
@@ -20,6 +28,13 @@ COPY --from=builder /install/deps /usr/local
 # Copiar el resto de la aplicación
 COPY . /app
 
+# Cambiar permisos 
+RUN chown -R appuser:appgroup /app
+
+# Cambiar a usuario sin privilegios
+USER appuser
+
+#  Exponer el puerto 8000
 EXPOSE 8000
 
 # Ejecutar la aplicación con Uvicorn
