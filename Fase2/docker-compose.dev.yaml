@@ -23,7 +23,7 @@ services:
       context: ./Backend/API
       dockerfile: Dockerfile
     env_file:
-      - ./Backend/API/.env
+      - ./Backend/API/.env.dev
     command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
     depends_on:
       db:
@@ -35,12 +35,12 @@ services:
     networks:
       - ayd-net2
 
-  frontend:
-    build:
-      context: ./Frontend/SubsManager
-      dockerfile: Dockerfile
-    ports:
-      - "3000:80"  # Mapea el puerto 3000 del contenedor al puerto 3000 de la máquina local
+  # frontend:
+  #   build:
+  #     context: ./Frontend/SubsManager
+  #     dockerfile: Dockerfile
+  #   ports:
+  #     - "3000:80"  # Mapea el puerto 3000 del contenedor al puerto 3000 de la máquina local
 
 networks:
   ayd-net2:
