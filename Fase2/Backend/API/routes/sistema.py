@@ -162,9 +162,12 @@ async def register_company(
                 bcrypt.gensalt()
             )
 
+            # codigo verificacion de email
+            code_verification = secrets.token_hex(6).upper()
+
             await cursor.execute("""
-                INSERT INTO Company (CompanyName, NIT, Address, Phone, LineOfBusiness, Email, PasswordHash, InstallationPhotoPath)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                INSERT INTO Company (CompanyName, NIT, Address, Phone, LineOfBusiness, Email, PasswordHash, InstallationPhotoPath, EmailVerificationToken)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             """, (
                 CompanyName,
                 NIT,
@@ -173,7 +176,8 @@ async def register_company(
                 LineOfBusiness,
                 Email,
                 hashed_password,
-                rel_path
+                rel_path,
+                code_verification
             ))
             await conn.commit()
             return {"status": "success", "message": "Empresa registrada exitosamente."}
