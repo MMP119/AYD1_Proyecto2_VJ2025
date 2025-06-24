@@ -20,16 +20,16 @@ async def get_db_connection(request: Request):
     return pool, conn
 
 
-class UserRegister(BaseModel):
-    Name: str
-    LastName: str
-    CUI: str
-    Gender: str
-    Address: str
-    Phone: str
-    DateOfBirth: str
-    Email: str
-    Password: str
+# class UserRegister(BaseModel):
+#     Name: str
+#     LastName: str
+#     CUI: str
+#     Gender: str
+#     Address: str
+#     Phone: str
+#     DateOfBirth: str
+#     Email: str
+#     Password: str
 
 # class CompanyRegister(BaseModel):
 #     CompanyName: str
@@ -47,43 +47,104 @@ class Login(BaseModel):
 
 
 @router.post("/register/user", status_code=201)
-async def register_user(request: Request, data: UserRegister):
+async def register_user(
+    request: Request,
+    Name: str = Form(...),
+    LastName: str = Form(...),
+    CUI: str = Form(...),
+    Gender: str = Form(...),
+    Address: str = Form(...),
+    Phone: str = Form(...),
+    DateOfBirth: str = Form(...),
+    Email: str = Form(...),
+    Password: str = Form(...),
+    Photo: UploadFile = File(...),
+    DpiPdf: UploadFile = File(...)
+):
+    
+    password = Password
+    if (len(password) < 8 or
+        not re.search(r'[a-z]', password) or
+        not re.search(r'[A-Z]', password) or
+        not re.search(r'[0-9]', password)):
+        raise HTTPException(
+            status_code=400,
+            detail="La contraseña debe tener al menos 8 caracteres, una minúscula, una mayúscula y un número."
+        )
+    
+    # Validar email
+    if not re.match(r"[^@]+@[^@]+\.[^@]+", Email):
+        raise HTTPException(status_code=400, detail="Correo electrónico no válido.")
+
+    # Validar foto
+    if Photo is None or Photo.filename == "" or not Photo.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="Debe subir una fotografía válida (imagen).")
+
+    # Validar PDF
+    if DpiPdf is None or DpiPdf.filename == "" or DpiPdf.content_type != "application/pdf":
+        raise HTTPException(status_code=400, detail="Debe subir un archivo PDF válido.")
+
+    # Guardar archivos
+    imgs_dir = "Data/UserPhotos"
+    pdfs_dir = "Data/UserDpiPdfs"
+    os.makedirs(imgs_dir, exist_ok=True)
+    os.makedirs(pdfs_dir, exist_ok=True)
+
+    photo_filename = f"{CUI}_{secrets.token_hex(4)}.jpg"
+    pdf_filename = f"{CUI}_{secrets.token_hex(4)}.pdf"
+    photo_path = os.path.join(imgs_dir, photo_filename)
+    pdf_path = os.path.join(pdfs_dir, pdf_filename)
+
+    with open(photo_path, "wb") as f:
+        content = await Photo.read()
+        f.write(content)
+    with open(pdf_path, "wb") as f:
+        content = await DpiPdf.read()
+        f.write(content)
+
+    rel_photo_path = os.path.relpath(photo_path, os.getcwd())
+    rel_pdf_path = os.path.relpath(pdf_path, os.getcwd())
+
     pool, conn = await get_db_connection(request)
-    try: 
+    try:
         async with conn.cursor() as cursor:
-            #verificar existencia de email
-            await cursor.execute("SELECT 1 FROM User WHERE Email = %s", (data.Email,))
+            # Verificar existencia de email y CUI
+            await cursor.execute("SELECT 1 FROM User WHERE Email = %s", (Email,))
             if await cursor.fetchone():
                 raise HTTPException(status_code=400, detail="Email ya registrado")
-            
-            await cursor.execute("SELECT 1 FROM User WHERE CUI = %s", (data.CUI,))
+            await cursor.execute("SELECT 1 FROM User WHERE CUI = %s", (CUI,))
             if await cursor.fetchone():
                 raise HTTPException(status_code=400, detail="CUI ya registrado")
-            
-            #hashear la contraseña
+
+            # Hashear la contraseña
             hashed_password = bcrypt.hashpw(
-                data.Password.encode('utf-8'), 
+                Password.encode('utf-8'), 
                 bcrypt.gensalt()
             )
 
-            #insertar usuario
+            # Generar código de verificación de email
+            verification_code = secrets.token_hex(4).upper()
+
+            # Insertar usuario
             await cursor.execute("""
-                INSERT INTO User (Name, LastName, CUI, Gender, Address, Phone, DateOfBirth, Email, PasswordHash)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """,(
-                data.Name,
-                data.LastName,
-                data.CUI,
-                data.Gender,
-                data.Address,
-                data.Phone,
-                data.DateOfBirth,
-                data.Email,
-                hashed_password
+                INSERT INTO User (Name, LastName, CUI, Gender, Address, Phone, DateOfBirth, Email, PasswordHash, PhotoPath, DpiPdfPath, EmailVerificationToken)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (
+                Name,
+                LastName,
+                CUI,
+                Gender,
+                Address,
+                Phone,
+                DateOfBirth,
+                Email,
+                hashed_password,
+                rel_photo_path,
+                rel_pdf_path,
+                verification_code
             ))
             await conn.commit()
-            return{"status": "success", "message": "Usuario registrado exitosamente."}
-        
+            return {"status": "success", "message": "Usuario registrado exitosamente."}
     except HTTPException:
         raise
     except Exception as e:
