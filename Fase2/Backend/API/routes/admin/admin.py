@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Body
 from pydantic import BaseModel
 from typing import List
 from database import get_db_pool
@@ -352,6 +352,52 @@ async def process_company_report(report_id: int, request: Request, action: Dict)
 
             # 4) Retornar el reporte actualizado
             await cur.execute("SELECT * FROM CompanyReport WHERE ReportId = %s", (report_id,))
+            updated = await cur.fetchone()
+            return updated
+    finally:
+        pool.release(conn)
+
+
+@router.put("/users/{user_id}", response_model=dict)
+async def update_user_profile(user_id: int, request: Request, user_data: dict = Body(...)):
+    """
+    Permite editar los datos del usuario, excepto correo y archivos.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Verificar si el usuario existe
+            await cur.execute("SELECT * FROM User WHERE UserId = %s", (user_id,))
+            existing = await cur.fetchone()
+            if not existing:
+                raise HTTPException(status_code=404, detail="Usuario no encontrado")
+
+            # Actualizar los campos permitidos
+            update_query = """
+                UPDATE User SET
+                    Name = %s,
+                    LastName = %s,
+                    CUI = %s,
+                    Gender = %s,
+                    Address = %s,
+                    Phone = %s,
+                    DateOfBirth = %s
+                WHERE UserId = %s
+            """
+            await cur.execute(update_query, (
+                user_data.get("Name", existing["Name"]),
+                user_data.get("LastName", existing["LastName"]),
+                user_data.get("CUI", existing["CUI"]),
+                user_data.get("Gender", existing["Gender"]),
+                user_data.get("Address", existing["Address"]),
+                user_data.get("Phone", existing["Phone"]),
+                user_data.get("DateOfBirth", existing["DateOfBirth"]),
+                user_id
+            ))
+            await conn.commit()
+
+            # Retornar datos actualizados
+            await cur.execute("SELECT * FROM User WHERE UserId = %s", (user_id,))
             updated = await cur.fetchone()
             return updated
     finally:
