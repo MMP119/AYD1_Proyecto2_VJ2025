@@ -584,7 +584,7 @@ CompanyId: int
 ---
 
 ### 3. PATCH `/companies/{CompanyId}/applications/{ApplicationJobId}`
-**Descripción**: Actualiza el estado de la aplicación. Si es finalista (asumiento un status 3), envía correo al aplicante.
+**Descripción**: Actualiza el estado de la aplicación. Si es Finalista, envía correo al aplicante.
 *Request JSON*
 
 ```json
@@ -612,6 +612,7 @@ CompanyId: int
   "JobName": "Diseñador UX/UI",
   "Location": "Guatemala",
   "Salary": 5500.00,
+  "Area":3,
   "TypeOfContract": "indefinite",
   "WorkDay": "full time",
   "Mode": "remote",
@@ -621,6 +622,7 @@ CompanyId: int
   "languages": "Inglés",
   "MinimunAge": 24,
   "MaximunAge": 40
+  "IsUrgent":True/Fase,
 }
 ```
 
@@ -660,6 +662,117 @@ CompanyId: int
     "PublicationDate": "2025-04-20T15:30:00Z"
   }
 ]
+```
+
+### 6. GET `/companies/{CompanyId}/profile`
+
+**Descripción**: Obtener el perfil de una empresa
+*Request JSON*
+
+```json
+{
+  "CompanyId": 5 
+}
+```
+
+**Response 200**
+```json
+{
+  "CompanyId": 5,
+  "CompanyName": "TechSolutions",
+  "NIT": "1234567-8",
+  "Address": "Zona 10, Guatemala",
+  "Phone": "41123456",
+  "LineOfBusiness": "Desarrollo de Software",
+  "Email": "contacto@techsol.com",
+  "InstallationPhotoPath": "/data/inst_5.jpg"
+}
+```
+
+### 7. PUT `/companies/{CompanyId}/profile`
+**Descripción**:ACTUALIZA el perfil de una empresa
+*Request JSON*
+
+```json
+{
+  "CompanyName": "Tech Solutions S.A.",
+  "Address": "Zona 9, Guatemala",
+  "Phone": "41234567",
+  "LineOfBusiness": "Consultoría TI",
+  "InstallationPhotoPath": "/data/inst_5_new.jpg"
+}
+```
+
+**Response 200**
+```json
+{
+  "CompanyId": 5,
+  "message": "Perfil actualizado."
+}
+```
+
+
+### 8. PUT `/companies/{CompanyId}/jobs/{JobId}`
+**Descripción**:MODIFICA una vez una oferta de trabajo
+*Request JSON*
+
+```json
+{
+  "CompanyId": 1,
+  "JobId": 1
+}
+```
+
+**Response 200**
+```json
+{
+  "JobName": "Desarrollador Senior Go",
+  "Salary": 8000.00,
+  "Description": "Liderar equipo backend.",
+  "languages": "Inglés, Español",
+  "IsUrgent": "Yes"
+}
+
+```
+
+
+### 9. POST `/companies/{CompanyId}/jobs/{JobId}/finalize`
+**Descripción**:Finaliza el proceso de selección para un puesto
+*Request JSON*
+
+```json
+{
+  "CompanyId": 1,
+  "JobId": 1
+}
+```
+
+**Response 200**
+```json
+{
+  "JobId": 1,
+  "message": "Proceso finalizado y notificaciones enviadas."
+}
+```
+
+
+### 10. POST `/companies/{CompanyId}/applications/{ApplicationJobId}/report-user`
+**Descripción**:Permite que una empresa reporte a un usuario tras finalizarse el proceso.
+*Request JSON*
+
+```json
+{
+  "CompanyId": 1,
+  "ApplicationJobId": 1
+}
+```
+
+**Response 200**
+```json
+{
+  "category": "ética",
+  "reason": "No mostró profesionalismo durante la entrevista."
+}
 ```
 
 ---
