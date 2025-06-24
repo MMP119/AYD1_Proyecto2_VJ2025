@@ -119,23 +119,26 @@ CREATE TABLE JobApplication (
 
 -- 1. Usuarios: foto, PDF de DPI, verificación de email, recuperación de contraseña
 ALTER TABLE `User`
-  ADD COLUMN `PhotoPath`            VARCHAR(255)  AFTER `DateOfBirth`,
-  ADD COLUMN `DpiPdfPath`           VARCHAR(255)  AFTER `PhotoPath`,
-  ADD COLUMN `EmailVerificationToken` VARCHAR(100) AFTER `PasswordHash`,
-  ADD COLUMN `IsEmailVerified`      ENUM('Yes','No') DEFAULT 'No' AFTER `EmailVerificationToken`;
+  ADD COLUMN `PhotoPath`            VARCHAR(255) ,
+  ADD COLUMN `DpiPdfPath`           VARCHAR(255),
+  ADD COLUMN `EmailVerificationToken` VARCHAR(100),
+  ADD COLUMN `IsEmailVerified`      ENUM('Yes','No') DEFAULT 'No';
 
 -- 2. Empresas: foto de instalaciones, token/verificación email, fecha de aprobación
 ALTER TABLE `Company`
-  ADD COLUMN `InstallationPhotoPath` VARCHAR(255) AFTER `PasswordHash`,
-  ADD COLUMN `EmailVerificationToken` VARCHAR(100) AFTER `InstallationPhotoPath`,
-  ADD COLUMN `IsEmailVerified`       ENUM('Yes','No') DEFAULT 'No' AFTER `EmailVerificationToken`,
-  ADD COLUMN `ApprovalDate`         DATETIME      AFTER `RegistrationDate`;
+  ADD COLUMN `InstallationPhotoPath` VARCHAR(255) ,
+  ADD COLUMN `EmailVerificationToken` VARCHAR(100) ,
+  ADD COLUMN `IsEmailVerified`       ENUM('Yes','No') DEFAULT 'No' ,
+  ADD COLUMN `ApprovalDate`         DATETIME;
 
 -- 3. Ofertas de trabajo: marca de urgencia
 ALTER TABLE `Job`
   ADD COLUMN `IsUrgent` ENUM('Yes','No') DEFAULT 'No' AFTER `State`,
   ADD COLUMN 'IsModified' ENUM('Yes', 'No') DEFAULT 'No' AFTER `IsUrgent`;
 
+=======
+  ADD COLUMN `IsUrgent` ENUM('Yes','No') DEFAULT 'No';
+>>>>>>> Stashed changes
 
 -- 4. Tabla para recuperación de contraseña
 CREATE TABLE `PasswordReset` (
@@ -184,6 +187,90 @@ CREATE TABLE `CompanyRating` (
   FOREIGN KEY (`CompanyId`) REFERENCES `Company`(`CompanyId`) ON DELETE CASCADE,
   FOREIGN KEY (`UserId`)    REFERENCES `User`(`UserId`)    ON DELETE CASCADE
 );
+
+
+-- Insertar datos de ejemplo en la tabla User
+INSERT INTO `User` (Name, LastName, CUI, Gender, Address, Phone, DateOfBirth, Email, PasswordHash, Active) 
+VALUES 
+('Carlos', 'Gomez', '123456789012', 'Masculino', 'Calle Ficticia 123, Ciudad', '+56912345678', '1990-05-15', 'carlos.gomez@example.com', 'hashedpassword123', 'Active'),
+('Ana', 'Martinez', '987654321098', 'Femenino', 'Avenida Real 456, Ciudad', '+56987654321', '1985-08-30', 'ana.martinez@example.com', 'hashedpassword456', 'Active');
+
+
+-- Insertar datos de ejemplo en la tabla Company
+INSERT INTO `Company` (CompanyName, NIT, Address, Phone, LineOfBusiness, Email, PasswordHash, State)
+VALUES 
+('Tech Innovators', '9876543210987', 'Calle Innovadora 789, Silicon Valley', '+123456789', 'Software Development', 'contact@techinnovators.com', 'companyhashedpassword123', 'approved'),
+('Global Solutions', '1234567890123', 'Avenida Empresarial 123, Ciudad', '+1987654321', 'Consulting', 'contact@globalsolutions.com', 'companyhashedpassword456', 'pending');
+
+
+-- Insertar datos de ejemplo en la tabla administrator
+INSERT INTO `Administrator` (User, PasswordHash, Email)
+VALUES 
+('admin1', 'adminhashedpassword123', 'admin1@company.com'),
+('admin2', 'adminhashedpassword456', 'admin2@company.com');
+
+
+-- Insertar datos de ejemplo en la tabla area
+INSERT INTO `Area` (AreaName)
+VALUES 
+('Desarrollo de Software'),
+('Consultoría IT'),
+('Recursos Humanos');
+
+-- Insertar datos de ejemplo en la tabla trabajo
+INSERT INTO `Job` (CompanyId, AreaId, JobName, Location, Salary, TypeOfContract, WorkDay, Mode, Description)
+VALUES 
+(1, 1, 'Desarrollador Backend', 'Silicon Valley', 50000.00, 'indefinite', 'full time', 'in person', 'Desarrollador backend para proyectos de alto impacto en la industria tecnológica'),
+(2, 2, 'Consultor IT', 'Ciudad de México', 45000.00, 'temporary', 'full time', 'remote', 'Consultoría en procesos de transformación digital y estrategia IT');
+
+
+-- Insertar datos de ejemplo en la tabla PositionRequirement
+INSERT INTO `PositionRequirement` (JobId, MinimumEducation, YearsOfExperience, languages, MinimunAge, MaximunAge)
+VALUES 
+(1, 'Ingeniería en Sistemas', 3, 'Inglés, Español', 22, 40),
+(2, 'Licenciatura en Informática', 5, 'Inglés', 25, 50);
+
+
+-- Insertar datos de ejemplo en la tabla CV
+INSERT INTO `CV` (UserId, PathArchive)
+VALUES 
+(1, '/cv/carlos_gomez_cv.pdf'),
+(2, '/cv/ana_martinez_cv.pdf');
+
+
+-- Insertar datos de ejemplo en la tabla StatesApplication
+INSERT INTO `StatesApplication` (StateName)
+VALUES 
+('Postulado'),
+('CV Visto'),
+('Finalista'),
+('Proceso Finalizado');
+
+-- Insertar datos de ejemplo en la tabla JobApplication
+INSERT INTO `JobApplication` (UserId, JobId, CVId, ApplicationStatus)
+VALUES 
+(1, 1, 1, 1),  -- Carlos aplicó para Desarrollador Backend
+(2, 2, 2, 2);  -- Ana aplicó para Consultor IT
+
+
+-- Insertar datos de ejemplo en la tabla CompanyReport
+INSERT INTO `CompanyReport` (UserId, CompanyId, Category, Reason)
+VALUES 
+(1, 2, 'Fraude', 'La empresa no cumplió con lo prometido en los términos del trabajo'),
+(2, 1, 'Mala experiencia', 'El proceso de selección fue demasiado largo y complicado');
+
+
+-- Insertar datos de ejemplo en la tabla CompanyRating
+INSERT INTO `CompanyRating` (CompanyId, UserId, Rating, Comment)
+VALUES 
+(1, 1, 4, 'Excelente empresa para trabajar, aunque el proceso de contratación podría mejorar'),
+(2, 2, 3, 'Buena empresa, pero falta mejorar la comunicación interna');
+
+-- Insertar datos de ejemplo en la tabla UserReport
+INSERT INTO `UserReport` (CompanyId, UserId, Category, Reason)
+VALUES 
+(1, 2, 'Comportamiento inapropiado', 'El usuario no se presentó a la entrevista sin avisar previamente'),
+(2, 1, 'Fraude', 'El usuario intentó falsificar su CV durante el proceso de selección');
 
 
 -- SELECT * FROM ADMINISTRATOR;

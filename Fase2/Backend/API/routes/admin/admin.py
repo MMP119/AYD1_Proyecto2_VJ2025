@@ -4,6 +4,7 @@ from typing import List
 from database import get_db_pool
 import aiomysql
 from datetime import datetime
+from typing import Dict
 
 router = APIRouter()
 
@@ -206,5 +207,75 @@ async def get_company_reports(request: Request):
                 )
             rows = await cur.fetchall()
             return rows
+    finally:
+        pool.release(conn)
+
+
+
+@router.get("/companies/{company_id}", response_model=dict)
+async def get_company_profile(company_id: int, request: Request):
+    """
+    Muestra el perfil de la empresa (excepto correo electrónico).
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Consulta para obtener los datos del perfil de la empresa
+            await cur.execute("""
+                SELECT CompanyId, CompanyName, NIT, Address, Phone, LineOfBusiness, 
+                       InstallationPhotoPath, IsEmailVerified, RegistrationDate
+                FROM Company
+                WHERE CompanyId = %s
+            """, (company_id,))
+            company_data = await cur.fetchone()
+            
+            if not company_data:
+                raise HTTPException(status_code=404, detail="Empresa no encontrada")
+            
+            return company_data
+    finally:
+        pool.release(conn)
+
+
+@router.put("/companies/{company_id}", response_model=dict)
+async def update_company_profile(company_id: int, request: Request, company_data: Dict):
+    """
+    Permite a la empresa actualizar su perfil (excepto el correo electrónico).
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:  # Usa aiomysql.DictCursor aquí
+            # Validar si la empresa existe
+            await cur.execute("SELECT * FROM Company WHERE CompanyId = %s", (company_id,))
+            existing_company = await cur.fetchone()
+            
+            if not existing_company:
+                raise HTTPException(status_code=404, detail="Empresa no encontrada")
+            
+            # Actualizar los datos (excepto correo electrónico)
+            update_query = """
+                UPDATE Company 
+                SET CompanyName = %s, NIT = %s, Address = %s, Phone = %s, LineOfBusiness = %s, 
+                    InstallationPhotoPath = %s
+                WHERE CompanyId = %s
+            """
+            
+            # Realizar la actualización
+            await cur.execute(update_query, (
+                company_data.get("CompanyName", existing_company["CompanyName"]),
+                company_data.get("NIT", existing_company["NIT"]),
+                company_data.get("Address", existing_company["Address"]),
+                company_data.get("Phone", existing_company["Phone"]),
+                company_data.get("LineOfBusiness", existing_company["LineOfBusiness"]),
+                company_data.get("InstallationPhotoPath", existing_company["InstallationPhotoPath"]),
+                company_id
+            ))
+            
+            await conn.commit()
+            
+            # Retornar los datos actualizados
+            await cur.execute("SELECT * FROM Company WHERE CompanyId = %s", (company_id,))
+            updated_company = await cur.fetchone()
+            return updated_company
     finally:
         pool.release(conn)
