@@ -188,22 +188,22 @@ CREATE TABLE `CompanyRating` (
 -- Insertar datos de ejemplo en la tabla User
 INSERT INTO `User` (Name, LastName, CUI, Gender, Address, Phone, DateOfBirth, Email, PasswordHash, Active) 
 VALUES 
-('Carlos', 'Gomez', '123456789012', 'Masculino', 'Calle Ficticia 123, Ciudad', '+56912345678', '1990-05-15', 'carlos.gomez@example.com', 'hashedpassword123', 'Active'),
-('Ana', 'Martinez', '987654321098', 'Femenino', 'Avenida Real 456, Ciudad', '+56987654321', '1985-08-30', 'ana.martinez@example.com', 'hashedpassword456', 'Active');
+('Carlos', 'Gomez', '123456789012', 'Masculino', 'Calle Ficticia 123, Ciudad', '+56912345678', '1990-05-15', 'carlos.gomez@example.com', '$2a$12$GWOR7AZ1f3fgGChHy995Zu3fAQduz.vUVsUVqmwoUbhZjdtRRGBNm', 'Active'),
+('Ana', 'Martinez', '987654321098', 'Femenino', 'Avenida Real 456, Ciudad', '+56987654321', '1985-08-30', 'ana.martinez@example.com', '$2a$12$GWOR7AZ1f3fgGChHy995Zu3fAQduz.vUVsUVqmwoUbhZjdtRRGBNm', 'Active');
 
 
 -- Insertar datos de ejemplo en la tabla Company
 INSERT INTO `Company` (CompanyName, NIT, Address, Phone, LineOfBusiness, Email, PasswordHash, State)
 VALUES 
-('Tech Innovators', '9876543210987', 'Calle Innovadora 789, Silicon Valley', '+123456789', 'Software Development', 'contact@techinnovators.com', 'companyhashedpassword123', 'approved'),
-('Global Solutions', '1234567890123', 'Avenida Empresarial 123, Ciudad', '+1987654321', 'Consulting', 'contact@globalsolutions.com', 'companyhashedpassword456', 'pending');
+('Tech Innovators', '9876543210987', 'Calle Innovadora 789, Silicon Valley', '+123456789', 'Software Development', 'contact@techinnovators.com', '$2a$12$GWOR7AZ1f3fgGChHy995Zu3fAQduz.vUVsUVqmwoUbhZjdtRRGBNm', 'approved'),
+('Global Solutions', '1234567890123', 'Avenida Empresarial 123, Ciudad', '+1987654321', 'Consulting', 'contact@globalsolutions.com', '$2a$12$GWOR7AZ1f3fgGChHy995Zu3fAQduz.vUVsUVqmwoUbhZjdtRRGBNm', 'pending');
 
 
 -- Insertar datos de ejemplo en la tabla administrator
 INSERT INTO `Administrator` (User, PasswordHash, Email)
 VALUES 
-('admin1', 'adminhashedpassword123', 'admin1@company.com'),
-('admin2', 'adminhashedpassword456', 'admin2@company.com');
+('admin1', '$2a$12$GWOR7AZ1f3fgGChHy995Zu3fAQduz.vUVsUVqmwoUbhZjdtRRGBNm', 'admin1@company.com'),
+('admin2', '$2a$12$GWOR7AZ1f3fgGChHy995Zu3fAQduz.vUVsUVqmwoUbhZjdtRRGBNm', 'admin2@company.com');
 
 
 -- Insertar datos de ejemplo en la tabla area
