@@ -629,3 +629,51 @@ async def report_user(
         }
     finally:
         await pool.release(conn)
+
+
+@router.get("/companies/{CompanyId}/jobs", response_model=List[dict])
+async def list_company_jobs(request: Request, CompanyId: int):
+    """
+    Lista todas las ofertas activas de una empresa, con detalle completo:
+      - JobId, CompanyId, AreaId, AreaName
+      - JobName, Location, Salary, TypeOfContract, WorkDay, Mode, Description
+      - IsUrgent, IsModified ('Yes'/'No'), PublicationDate, State
+      - Requirements: MinimumEducation, YearsOfExperience, languages, MinimunAge, MaximunAge
+    """
+    pool, conn = await get_db_pool(request.app), None
+    conn = await pool.acquire()
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute("""
+                SELECT
+                  j.JobId,
+                  j.CompanyId,
+                  j.AreaId,
+                  a.AreaName,
+                  j.JobName,
+                  j.Location,
+                  j.Salary,
+                  j.TypeOfContract,
+                  j.WorkDay,
+                  j.Mode,
+                  j.Description,
+                  j.IsUrgent,
+                  j.IsModified,
+                  j.PublicationDate,
+                  j.State,
+                  pr.MinimumEducation,
+                  pr.YearsOfExperience,
+                  pr.languages,
+                  pr.MinimunAge,
+                  pr.MaximunAge
+                FROM Job j
+                JOIN Area a ON j.AreaId = a.AreaId
+                JOIN PositionRequirement pr ON j.JobId = pr.JobId
+                WHERE j.CompanyId = %s
+                  AND j.State = 'active'
+                ORDER BY j.PublicationDate DESC
+            """, (CompanyId,))
+            jobs = await cur.fetchall()
+            return jobs
+    finally:
+        await pool.release(conn)
