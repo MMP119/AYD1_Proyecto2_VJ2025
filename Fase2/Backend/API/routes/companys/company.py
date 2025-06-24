@@ -100,6 +100,7 @@ async def list_received(request: Request, CompanyId: int):
                   s.StateName   AS ApplicationState,
                   u.Name,
                   u.LastName,
+                  u.UserId,
                   j.JobName,
                   ja.CVId
                 FROM JobApplication ja
@@ -675,5 +676,28 @@ async def list_company_jobs(request: Request, CompanyId: int):
             """, (CompanyId,))
             jobs = await cur.fetchall()
             return jobs
+    finally:
+        await pool.release(conn)
+
+
+
+#endpoint para verificar si un usuario ya ha sido reportado por la empresa
+@router.get("/companies/{CompanyId}/users/{UserId}/report-exists", response_model=bool)
+async def check_user_reported(request: Request, CompanyId: int, UserId: int):
+    """
+    Verifica si un usuario ya ha sido reportado por la empresa.
+    Retorna True si existe un reporte, False en caso contrario.
+    """
+    pool, conn = await get_db_pool(request.app), None
+    conn = await pool.acquire()
+    try:
+        async with conn.cursor() as cur:
+            await cur.execute("""
+                SELECT 1
+                  FROM UserReport
+                 WHERE CompanyId = %s
+                   AND UserId = %s
+            """, (CompanyId, UserId))
+            return await cur.fetchone() is not None
     finally:
         await pool.release(conn)
