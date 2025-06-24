@@ -143,6 +143,15 @@ export default function Login() {
                     >
                         {loading ? "Cargando..." : "Iniciar Sesión"}
                     </button>
+
+                    <div className="mt-4 text-center">
+                        <a
+                            href="/password-recovery"
+                            className="text-blue-600 hover:underline text-sm"
+                        >
+                            ¿Olvidaste tu contraseña?
+                        </a>
+                    </div>
                 </form>
 
                 <div className="mt-6 text-center text-sm text-gray-600">

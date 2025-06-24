@@ -1,6 +1,11 @@
 import { Routes, Route } from "react-router-dom";
+
+// Basicas
 import Login from "../pages/Auth/Login";
 import Register from "../pages/Auth/Register";
+import PasswordRecovery from "../pages/Auth/PasswordRecovery";
+import ResetPassword from "../pages/Auth/ResetPassword";
+
 import UserManagement from "../pages/admin/UserManagement";
 import AdminDashboard from "../pages/admin/Dashboard";
 import UserDashboard from "../pages/user/Dashboard";
@@ -24,6 +29,8 @@ export default function AppRoutes() {
     <Routes>
       <Route path="/" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/password-recovery" element={<PasswordRecovery />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
 
       {/* ----------------------------------------------- Admin Routes */}
 
