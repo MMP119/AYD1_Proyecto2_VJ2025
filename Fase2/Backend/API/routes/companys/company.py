@@ -50,29 +50,29 @@ class CompanyProfileResponse(BaseModel):
 
 
 class CompanyProfileUpdate(BaseModel):
-    CompanyName: Optional[str]
-    NIT: Optional[str]
-    Address: Optional[str]
-    Phone: Optional[str]
-    LineOfBusiness: Optional[str]
-    InstallationPhotoPath: Optional[str]
+    CompanyName: Optional[str] = None
+    NIT: Optional[str] = None
+    Address: Optional[str] = None
+    Phone: Optional[str] = None
+    LineOfBusiness: Optional[str] = None
+    InstallationPhotoPath: Optional[str] = None
 
 
 class JobUpdate(BaseModel):
-    AreaId: Optional[int]
-    JobName: Optional[str]
-    Location: Optional[str]
-    Salary: Optional[float]
-    TypeOfContract: Optional[str]
-    WorkDay: Optional[str]
-    Mode: Optional[str]
-    Description: Optional[str]
-    MinimumEducation: Optional[str]
-    YearsOfExperience: Optional[int]
-    languages: Optional[str]
-    MinimunAge: Optional[int]
-    MaximunAge: Optional[int]
-    IsUrgent: Optional[bool]
+    AreaId: Optional[int] = None
+    JobName: Optional[str] = None
+    Location: Optional[str] = None
+    Salary: Optional[float] = None
+    TypeOfContract: Optional[str] = None
+    WorkDay: Optional[str] = None
+    Mode: Optional[str] = None
+    Description: Optional[str] = None
+    MinimumEducation: Optional[str] = None
+    YearsOfExperience: Optional[int] = None
+    languages: Optional[str] = None
+    MinimunAge: Optional[int] = None
+    MaximunAge: Optional[int] = None
+    IsUrgent: Optional[bool] = None
 
 
 class UserReportCreate(BaseModel):
@@ -252,7 +252,7 @@ async def create_job(request: Request, CompanyId: int, data: JobCreate):
                 "INSERT INTO Job"
                 " (CompanyId, AreaId, JobName, Location, Salary,"
                 " TypeOfContract, WorkDay, Mode, Description, IsUrgent)"
-                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 (CompanyId, data.Area, data.JobName, data.Location, data.Salary,
                  data.TypeOfContract, data.WorkDay, data.Mode, data.Description, data.IsUrgent)
             )
@@ -414,7 +414,7 @@ async def update_job(request: Request, CompanyId: int, JobId: int, data: JobUpda
             job = await cur.fetchone()
             if not job or job["CompanyId"] != CompanyId:
                 raise HTTPException(404, "Oferta no encontrada o no autorizada")
-            if job["EditedCount"] != "No":
+            if job["IsModified"] != "No":
                 raise HTTPException(400, "Esta oferta ya fue modificada una vez")
 
             # Construir UPDATE dinámico para Job
