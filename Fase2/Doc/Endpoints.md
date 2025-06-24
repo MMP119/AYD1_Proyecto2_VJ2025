@@ -772,4 +772,37 @@ CompanyId: int
 }
 ```
 
+### 11. GET `/companies/{CompanyId}/jobs`
+**Descripción**: Obtiene todas las ofertas de trabajo que ha hecho la empresa.
+
+**Response 200**
+```json
+[
+  {
+    "JobId": 5,
+    "CompanyId": 3,
+    "AreaId": 2,
+    "AreaName": "ConsultorÃ\u00ada IT",
+    "JobName": "Prueba2",
+    "Location": "guate",
+    "Salary": "1.00",
+    "TypeOfContract": "indefinite",
+    "WorkDay": "half-time",
+    "Mode": "in person",
+    "Description": "1",
+    "IsUrgent": "No",
+    "IsModified": "Yes",
+    "PublicationDate": "2025-06-24T10:36:33",
+    "State": "active",
+    "MinimumEducation": "Universidad",
+    "YearsOfExperience": 0,
+    "languages": "Inglés",
+    "MinimunAge": 1,
+    "MaximunAge": 20
+  },
+  ...
+]
+```
+
+
 ---

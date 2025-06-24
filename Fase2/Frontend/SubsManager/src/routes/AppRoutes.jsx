@@ -23,6 +23,8 @@ import CompanyApplicationsManagement from "../pages/companys/AplicationsManagmen
 import CompanyAttendApplication from "../pages/companys/AttendApplication";
 import CompanyPostJob from "../pages/companys/PostJob";
 import CompanyJobHistory from "../pages/companys/JobHistory";
+import CompanyProfile from "../pages/companys/UpdatePerfil";
+import ManageJobs from "../pages/companys/ModifyJobs";
 
 export default function AppRoutes() {
   return (
@@ -152,6 +154,24 @@ export default function AppRoutes() {
         element={
           <ProtectedRoute role="company">
             <CompanyJobHistory />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/company/profile"
+        element={
+          <ProtectedRoute role="company">
+            <CompanyProfile />
+          </ProtectedRoute>
+        }
+      />
+
+      <Route
+        path="/company/managejobs"
+        element={
+          <ProtectedRoute role="company">
+            <ManageJobs />
           </ProtectedRoute>
         }
       />
