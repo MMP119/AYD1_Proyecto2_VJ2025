@@ -1,14 +1,116 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import DashboardLayout from "../../components/DashboardLayout";
 import url_fetch from '../../enviroment';
+
+function CompanyActionsMenu({ company, onDeactivate, onShowRating, disabled }) {
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleClickOutside = (event) => {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [open]);
+
+  return (
+    <div className="relative" ref={menuRef}>
+      <button
+        onClick={() => setOpen(o => !o)}
+        className="px-2 py-1 rounded bg-gray-200 hover:bg-gray-300"
+        type="button"
+      >
+        ⋮
+      </button>
+      {open && (
+        <div className="absolute right-0 mt-1 w-36 bg-white border rounded shadow z-10">
+          <button
+            className="block w-full text-left px-4 py-2 hover:bg-blue-100"
+            onClick={() => { setOpen(false); onShowRating(company); }}
+            disabled={disabled}
+          >
+            Ver rating
+          </button>
+          <button
+            className="block w-full text-left px-4 py-2 hover:bg-red-100 text-red-700"
+            onClick={() => { setOpen(false); onDeactivate(company.CompanyId); }}
+            disabled={disabled}
+          >
+            Dar de baja
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CompanyRatingModal({ open, onClose, ratingData, loading, error }) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+      <div className="bg-white p-6 rounded shadow-lg w-full max-w-lg">
+        <h2 className="text-xl font-bold mb-4">Rating de la Empresa</h2>
+        {loading ? (
+          <p>Cargando rating...</p>
+        ) : error ? (
+          <p className="text-red-600">{error}</p>
+        ) : ratingData ? (
+          <>
+            <p>
+              <b>Promedio:</b> {ratingData.AverageRating?.toFixed(2) ?? "0.00"}{" "}
+              <StarRating value={ratingData.AverageRating ?? 0} />
+            </p>
+            <p><b>Cantidad de valoraciones:</b> {ratingData.RatingsCount}</p>
+            <div className="mt-4">
+              <b>Comentarios:</b>
+              {ratingData.Comments && ratingData.Comments.length > 0 ? (
+                <ul className="list-disc ml-6 mt-2">
+                  {ratingData.Comments.map((c, i) => (
+                    <li key={i}>{c}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-gray-500">Sin comentarios.</p>
+              )}
+            </div>
+          </>
+        ) : null}
+        <div className="flex justify-end mt-6">
+          <button onClick={onClose} className="px-3 py-1 rounded bg-gray-300 hover:bg-gray-400">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StarRating({ value, max = 5 }) {
+  const stars = [];
+  for (let i = 1; i <= max; i++) {
+    if (value >= i) {
+      stars.push(<span key={i} className="text-yellow-400">&#9733;</span>); // estrella llena
+    } else if (value >= i - 0.5) {
+      stars.push(<span key={i} className="text-yellow-400">&#189;</span>); // media estrella (puedes usar un ícono mejor si tienes)
+    } else {
+      stars.push(<span key={i} className="text-gray-300">&#9733;</span>); // estrella vacía
+    }
+  }
+  return <span>{stars}</span>;
+}
 
 export default function ApprovedCompanies() {
   const [companies, setCompanies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState(null);
   const [error, setError] = useState("");
+  const [ratingModalOpen, setRatingModalOpen] = useState(false);
+  const [ratingLoading, setRatingLoading] = useState(false);
+  const [ratingError, setRatingError] = useState("");
+  const [ratingData, setRatingData] = useState(null);
 
-  // Cargar empresas aprobadas
   useEffect(() => {
     async function fetchApproved() {
       try {
@@ -24,7 +126,6 @@ export default function ApprovedCompanies() {
     fetchApproved();
   }, []);
 
-  // Dar de baja empresa usando DELETE
   const handleDeactivate = async (companyId) => {
     setError("");
     if (!confirm("¿Seguro que deseas desactivar esta empresa?")) return;
@@ -38,12 +139,33 @@ export default function ApprovedCompanies() {
         setCompanies(prev => prev.filter(c => c.CompanyId !== companyId));
       } else {
         const data = await res.json();
-        setError(data.message || "Error al desactivar la empresa.");
+        setError(data.detail || data.message || "Error al desactivar la empresa.");
       }
     } catch {
       setError("Error de red. Intenta nuevamente.");
     } finally {
       setProcessingId(null);
+    }
+  };
+
+  const handleShowRating = async (company) => {
+    setRatingModalOpen(true);
+    setRatingLoading(true);
+    setRatingError("");
+    setRatingData(null);
+    try {
+      const res = await fetch(`${url_fetch}/companies/${company.CompanyId}/ratings`);
+      if (res.ok) {
+        const data = await res.json();
+        setRatingData(data);
+      } else {
+        const data = await res.json();
+        setRatingError(data.detail || "No se pudo obtener el rating.");
+      }
+    } catch {
+      setRatingError("Error de red al obtener el rating.");
+    } finally {
+      setRatingLoading(false);
     }
   };
 
@@ -80,19 +202,25 @@ export default function ApprovedCompanies() {
                 <td className="p-2">{company.LineOfBusiness}</td>
                 <td className="p-2">{company.Email}</td>
                 <td className="p-2">
-                  <button
-                    onClick={() => handleDeactivate(company.CompanyId)}
+                  <CompanyActionsMenu
+                    company={company}
+                    onDeactivate={handleDeactivate}
+                    onShowRating={handleShowRating}
                     disabled={processingId === company.CompanyId}
-                    className="px-2 py-1 rounded text-white bg-red-600 hover:bg-red-700 disabled:opacity-50"
-                  >
-                    Dar de baja
-                  </button>
+                  />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      <CompanyRatingModal
+        open={ratingModalOpen}
+        onClose={() => setRatingModalOpen(false)}
+        ratingData={ratingData}
+        loading={ratingLoading}
+        error={ratingError}
+      />
     </DashboardLayout>
   );
 }
