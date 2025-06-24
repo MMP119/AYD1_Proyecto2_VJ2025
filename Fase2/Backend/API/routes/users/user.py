@@ -77,7 +77,7 @@ async def upload_cv(request: Request, UserId: int, file: UploadFile = File(...))
         raise HTTPException(400, "Solo se permiten archivos PDF.")
 
     # Crear carpeta Data si no existe
-    data_dir = os.path.join(os.getcwd(), "Data")
+    data_dir = os.path.join(os.getcwd(), "Data/UsersCVs")
     os.makedirs(data_dir, exist_ok=True)
 
     # Guardar archivo con nombre único

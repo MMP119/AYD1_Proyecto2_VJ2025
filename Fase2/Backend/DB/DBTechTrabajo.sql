@@ -268,6 +268,11 @@ VALUES
 (1, 2, 'Comportamiento inapropiado', 'El usuario no se presentó a la entrevista sin avisar previamente'),
 (2, 1, 'Fraude', 'El usuario intentó falsificar su CV durante el proceso de selección');
 
+-- Insertar datos de ejemplo en la tabla AutenticationLogAdmin
+INSERT INTO AutenticationLogAdmin (AdminId, ArchivePasswordHash)
+VALUES 
+(1, '4ea934efc8e9760a84854a8ffce272790778c39bdd5e534047cc963bcc59db4a'),
+(2, '4ea934efc8e9760a84854a8ffce272790778c39bdd5e534047cc963bcc59db4a');
 
 -- SELECT * FROM ADMINISTRATOR;
 -- SELECT * FROM AREA;
