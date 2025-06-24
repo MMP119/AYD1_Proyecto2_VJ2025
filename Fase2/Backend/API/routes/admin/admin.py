@@ -279,3 +279,80 @@ async def update_company_profile(company_id: int, request: Request, company_data
             return updated_company
     finally:
         pool.release(conn)
+
+
+@router.get("/reports/companies", response_model=List[Dict])
+async def list_company_reports(request: Request):
+    """
+    Lista todos los reportes de usuarios contra empresas,
+    incluyendo categoría, motivo, nombre de empresa y nombre de usuario.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute("""
+                SELECT 
+                    cr.ReportId,
+                    u.UserId,
+                    CONCAT(u.Name, ' ', u.LastName) AS UserName,
+                    c.CompanyId,
+                    c.CompanyName,
+                    cr.Category,
+                    cr.Reason,
+                    cr.Status,
+                    cr.ReportDate
+                FROM CompanyReport cr
+                JOIN `User` u    ON cr.UserId    = u.UserId
+                JOIN Company c   ON cr.CompanyId = c.CompanyId
+                ORDER BY cr.ReportDate DESC
+            """)
+            return await cur.fetchall()
+    finally:
+        pool.release(conn)
+
+
+@router.put("/reports/companies/{report_id}", response_model=Dict)
+async def process_company_report(report_id: int, request: Request, action: Dict):
+    """
+    Permite al administrador procesar un reporte de empresa.
+    Body esperado: { "action": "resolve" } o { "action": "reject" }
+
+    - "resolve": marca el reporte como 'resolved' y desactiva la empresa.
+    - "reject" : marca el reporte como 'rejected'.
+    """
+    valid_actions = {"resolve": "resolved", "reject": "rejected"}
+    act = action.get("action")
+    if act not in valid_actions:
+        raise HTTPException(status_code=400, detail="Acción inválida")
+
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # 1) Verificar que el reporte exista
+            await cur.execute("SELECT * FROM CompanyReport WHERE ReportId = %s", (report_id,))
+            report = await cur.fetchone()
+            if not report:
+                raise HTTPException(status_code=404, detail="Reporte no encontrado")
+
+            new_status = valid_actions[act]
+
+            # 2) Si resolve, desactivar la empresa
+            if act == "resolve":
+                await cur.execute(
+                    "UPDATE Company SET State = 'rejected' WHERE CompanyId = %s",
+                    (report["CompanyId"],)
+                )
+
+            # 3) Actualizar el estado del reporte
+            await cur.execute(
+                "UPDATE CompanyReport SET Status = %s WHERE ReportId = %s",
+                (new_status, report_id)
+            )
+            await conn.commit()
+
+            # 4) Retornar el reporte actualizado
+            await cur.execute("SELECT * FROM CompanyReport WHERE ReportId = %s", (report_id,))
+            updated = await cur.fetchone()
+            return updated
+    finally:
+        pool.release(conn)
