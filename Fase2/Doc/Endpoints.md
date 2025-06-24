@@ -804,5 +804,16 @@ CompanyId: int
 ]
 ```
 
+### 12. GET `/companies/{CompanyId}/users/{UserId}/report-exists`
+**Descripción**: Verifica si un usuario ya ha sido reportado.
+
+**Response 200**
+```json
+
+{
+  true/false
+}
+```
+
 
 ---
