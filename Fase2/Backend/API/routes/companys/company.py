@@ -7,6 +7,7 @@ from mailer import send_email
 import aiomysql
 import os
 from fastapi.responses import FileResponse
+from typing import Optional
 
 
 
@@ -31,9 +32,52 @@ class JobCreate(BaseModel):
     MinimunAge: int
     MaximunAge: int
     Area: int
+    IsUrgent: str
 
 class StatusUpdate(BaseModel):
     ApplicationStatus: int
+
+
+class CompanyProfileResponse(BaseModel):
+    CompanyId: int
+    CompanyName: str
+    NIT: str
+    Address: str
+    Phone: str
+    LineOfBusiness: str
+    Email: str
+    InstallationPhotoPath: str | None
+
+
+class CompanyProfileUpdate(BaseModel):
+    CompanyName: Optional[str]
+    NIT: Optional[str]
+    Address: Optional[str]
+    Phone: Optional[str]
+    LineOfBusiness: Optional[str]
+    InstallationPhotoPath: Optional[str]
+
+
+class JobUpdate(BaseModel):
+    AreaId: Optional[int]
+    JobName: Optional[str]
+    Location: Optional[str]
+    Salary: Optional[float]
+    TypeOfContract: Optional[str]
+    WorkDay: Optional[str]
+    Mode: Optional[str]
+    Description: Optional[str]
+    MinimumEducation: Optional[str]
+    YearsOfExperience: Optional[int]
+    languages: Optional[str]
+    MinimunAge: Optional[int]
+    MaximunAge: Optional[int]
+    IsUrgent: Optional[bool]
+
+
+class UserReportCreate(BaseModel):
+    category: str
+    reason: str
 
 
 @router.get("/companies/{CompanyId}/applications", response_model=List[dict])
@@ -207,10 +251,10 @@ async def create_job(request: Request, CompanyId: int, data: JobCreate):
             await cur.execute(
                 "INSERT INTO Job"
                 " (CompanyId, AreaId, JobName, Location, Salary,"
-                " TypeOfContract, WorkDay, Mode, Description)"
+                " TypeOfContract, WorkDay, Mode, Description, IsUrgent)"
                 " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 (CompanyId, data.Area, data.JobName, data.Location, data.Salary,
-                 data.TypeOfContract, data.WorkDay, data.Mode, data.Description)
+                 data.TypeOfContract, data.WorkDay, data.Mode, data.Description, data.IsUrgent)
             )
             job_id = cur.lastrowid
             # Insertar PositionRequirement
@@ -238,7 +282,7 @@ async def history_jobs(request: Request, CompanyId: int):
     try:
         async with conn.cursor(aiomysql.DictCursor) as cur:
             await cur.execute(
-                "SELECT JobId, JobName, State, PublicationDate"
+                "SELECT JobId, JobName, State, PublicationDate, WorkDay, Mode"
                 " FROM Job WHERE CompanyId=%s", (CompanyId,)
             )
             return await cur.fetchall()
@@ -284,3 +328,304 @@ async def list_areas(request: Request):
             return await cur.fetchall()
     finally:
         pool.release(conn)
+
+
+
+@router.get("/companies/{CompanyId}/profile", response_model=CompanyProfileResponse)
+async def get_company_profile(request: Request, CompanyId: int):
+    """
+    Recupera los datos del perfil de la empresa (email incluido, pero no editable).
+    """
+    pool, conn = await get_db_pool(request.app), None
+    conn = await pool.acquire()
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute(
+                """
+                SELECT CompanyId, CompanyName, NIT, Address, Phone,
+                       LineOfBusiness, Email,
+                       InstallationPhotoPath
+                FROM Company
+                WHERE CompanyId = %s
+                """,
+                (CompanyId,)
+            )
+            row = await cur.fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Empresa no encontrada")
+            return row
+    finally:
+        pool.release(conn)
+
+
+
+@router.put("/companies/{CompanyId}/profile", status_code=200, response_model=dict)
+async def update_company_profile(request: Request, CompanyId: int, data: CompanyProfileUpdate):
+    """
+    Permite actualizar todos los campos del perfil salvo el email.
+    Solo los que vengan en el JSON serán modificados.
+    """
+    pool, conn = await get_db_pool(request.app), None
+    conn = await pool.acquire()
+    try:
+        async with conn.cursor() as cur:
+            # Verificar existencia
+            await cur.execute("SELECT 1 FROM Company WHERE CompanyId = %s", (CompanyId,))
+            if not await cur.fetchone():
+                raise HTTPException(status_code=404, detail="Empresa no encontrada")
+
+            # Construir dinámicamente el UPDATE
+            updates = []
+            params = []
+            for field in ["CompanyName","NIT","Address","Phone","LineOfBusiness","InstallationPhotoPath"]:
+                value = getattr(data, field)
+                if value is not None:
+                    updates.append(f"{field} = %s")
+                    params.append(value)
+
+            if not updates:
+                return {"CompanyId": CompanyId, "message": "No hay cambios que aplicar."}
+
+            params.append(CompanyId)
+            sql = f"UPDATE Company SET {', '.join(updates)} WHERE CompanyId = %s"
+            await cur.execute(sql, tuple(params))
+            await conn.commit()
+
+        return {"CompanyId": CompanyId, "message": "Perfil actualizado."}
+    finally:
+        pool.release(conn)
+
+
+
+@router.put("/companies/{CompanyId}/jobs/{JobId}", status_code=200, response_model=dict)
+async def update_job(request: Request, CompanyId: int, JobId: int, data: JobUpdate):
+    """
+    Permite que la empresa modifique una vez su oferta de empleo sin afectar postulaciones.
+    """
+    pool, conn = await get_db_pool(request.app), None
+    conn = await pool.acquire()
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Verificar existencia, propiedad y conteo de ediciones
+            await cur.execute(
+                "SELECT CompanyId, IsModified FROM Job WHERE JobId = %s",
+                (JobId,)
+            )
+            job = await cur.fetchone()
+            if not job or job["CompanyId"] != CompanyId:
+                raise HTTPException(404, "Oferta no encontrada o no autorizada")
+            if job["EditedCount"] != "No":
+                raise HTTPException(400, "Esta oferta ya fue modificada una vez")
+
+            # Construir UPDATE dinámico para Job
+            job_fields = []
+            job_params = []
+            mapping = {
+                "AreaId": "AreaId", "JobName": "JobName", "Location": "Location",
+                "Salary": "Salary", "TypeOfContract": "TypeOfContract",
+                "WorkDay": "WorkDay", "Mode": "Mode", "Description": "Description",
+                "IsUrgent": "IsUrgent"
+            }
+            for attr, col in mapping.items():
+                val = getattr(data, attr)
+                if val is not None:
+                    if attr == "IsUrgent":
+                        val = 'Yes' if val else 'No'
+                    job_fields.append(f"{col} = %s")
+                    job_params.append(val)
+
+            # Ejecutar UPDATE de Job si hay cambios
+            if job_fields:
+                job_params.append(JobId)
+                sql = f"UPDATE Job SET {', '.join(job_fields)} WHERE JobId = %s"
+                await cur.execute(sql, tuple(job_params))
+
+            # Actualizar PositionRequirement si viene algo
+            req_fields = []
+            req_params = []
+            mapping_req = {
+                "MinimumEducation": "MinimumEducation",
+                "YearsOfExperience": "YearsOfExperience",
+                "languages": "languages",
+                "MinimunAge": "MinimunAge",
+                "MaximunAge": "MaximunAge"
+            }
+            for attr, col in mapping_req.items():
+                val = getattr(data, attr)
+                if val is not None:
+                    req_fields.append(f"{col} = %s")
+                    req_params.append(val)
+            if req_fields:
+                req_params.append(JobId)
+                sql_req = f"UPDATE PositionRequirement SET {', '.join(req_fields)} WHERE JobId = %s"
+                await cur.execute(sql_req, tuple(req_params))
+
+            # cambiar el estado de IsModified a 'Yes'
+            await cur.execute(
+                "UPDATE Job SET IsModified = 'Yes' WHERE JobId = %s",
+                (JobId,)
+            )
+
+            await conn.commit()
+
+        return {"JobId": JobId, "message": "Oferta actualizada correctamente."}
+    finally:
+        await pool.release(conn)
+
+
+
+
+@router.post("/companies/{CompanyId}/jobs/{JobId}/finalize",status_code=200,response_model=dict)
+async def finalize_process(request: Request, CompanyId: int, JobId: int, background_tasks: BackgroundTasks):
+    """
+    Finaliza el proceso de selección para un puesto:
+     1) Marca todas las aplicaciones pendientes como 'Proceso Finalizado'.
+     2) Cambia Job.State a 'finalized'.
+     3) Añade al BackgroundTasks el envío de emails a cada candidato.
+    """
+    pool, conn = await get_db_pool(request.app), None
+    conn = await pool.acquire()
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # 1) Validar Job y obtener datos
+            await cur.execute("""
+                SELECT j.CompanyId, j.JobName, c.CompanyName, j.State
+                  FROM Job j
+                  JOIN Company c ON j.CompanyId = c.CompanyId
+                 WHERE j.JobId = %s
+            """, (JobId,))
+            job = await cur.fetchone()
+            if not job or job["CompanyId"] != CompanyId:
+                raise HTTPException(404, "Oferta no encontrada o no autorizada")
+            if job["State"] != "active":
+                raise HTTPException(400, "El proceso ya estaba finalizado o cancelado")
+
+            # 2) Obtener el StateID de 'Proceso Finalizado'
+            await cur.execute(
+                "SELECT StateID FROM StatesApplication WHERE StateName = %s",
+                ("Proceso Finalizado",)
+            )
+            row = await cur.fetchone()
+            if not row:
+                raise HTTPException(500, "Estado 'Proceso Finalizado' no definido")
+            finalized_status = row["StateID"]
+
+            # 3) Seleccionar candidatos que aún no tengan ese estado
+            await cur.execute("""
+                SELECT ja.UserId, u.Email, u.Name, u.LastName
+                  FROM JobApplication ja
+                  JOIN `User` u ON ja.UserId = u.UserId
+                 WHERE ja.JobId = %s
+                   AND ja.ApplicationStatus != %s
+            """, (JobId, finalized_status))
+            candidates = await cur.fetchall()
+
+            # 4) Actualizar todas las aplicaciones y el Job
+            await cur.execute("""
+                UPDATE JobApplication
+                   SET ApplicationStatus = %s, LastUpdateDate = NOW()
+                 WHERE JobId = %s
+                   AND ApplicationStatus != %s
+            """, (finalized_status, JobId, finalized_status))
+            await cur.execute(
+                "UPDATE Job SET State = 'finalized' WHERE JobId = %s",
+                (JobId,)
+            )
+            await conn.commit()
+
+        # 5) Programar envíos de email en background
+        subject = f"Proceso '{job['JobName']}' finalizado"
+        template = "finalizacion_proceso.html"
+        for c in candidates:
+            context = {
+                "name": f"{c['Name']} {c['LastName']}",
+                "jobName": job["JobName"],
+                "companyName": job["CompanyName"]
+            }
+            background_tasks.add_task(
+                send_email,
+                subject,
+                c["Email"],
+                template,
+                context
+            )
+
+        return {
+            "JobId": JobId,
+            "message": "Proceso finalizado y notificaciones encoladas."
+        }
+    finally:
+        await pool.release(conn)
+
+
+
+@router.post(
+    "/companies/{CompanyId}/applications/{ApplicationJobId}/report-user",
+    status_code=201,
+    response_model=dict
+)
+async def report_user(
+    request: Request,
+    CompanyId: int,
+    ApplicationJobId: int,
+    data: UserReportCreate
+):
+    """
+    Permite que una empresa reporte a un usuario tras finalizarse el proceso.
+    """
+    pool, conn = await get_db_pool(request.app), None
+    conn = await pool.acquire()
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # 1) Verificar la aplicación y que pertenezca a la empresa
+            await cur.execute("""
+                SELECT ja.UserId, sa.StateName
+                  FROM JobApplication ja
+                  JOIN StatesApplication sa 
+                    ON ja.ApplicationStatus = sa.StateID
+                 WHERE ja.ApplicationJobId = %s
+            """, (ApplicationJobId,))
+            row = await cur.fetchone()
+            if not row:
+                raise HTTPException(status_code=404, detail="Aplicación no encontrada")
+            if row["StateName"] != "Proceso Finalizado":
+                raise HTTPException(
+                    status_code=400,
+                    detail="Sólo se puede reportar tras finalizar el proceso"
+                )
+            # Verificar que la empresa sea propietaria de la oferta
+            await cur.execute("""
+                SELECT 1
+                  FROM Job j
+                 WHERE j.JobId = (
+                         SELECT ja.JobId 
+                           FROM JobApplication ja 
+                          WHERE ja.ApplicationJobId = %s
+                       )
+                   AND j.CompanyId = %s
+            """, (ApplicationJobId, CompanyId))
+            if not await cur.fetchone():
+                raise HTTPException(status_code=403, detail="No autorizado")
+
+            user_id = row["UserId"]
+
+            # 2) Insertar en UserReport
+            await cur.execute("""
+                INSERT INTO UserReport
+                  (CompanyId, UserId, Category, Reason)
+                VALUES (%s, %s, %s, %s)
+            """, (CompanyId, user_id, data.category, data.reason))
+            await conn.commit()
+            report_id = cur.lastrowid
+
+        return {
+            "ReportId": report_id,
+            "CompanyId": CompanyId,
+            "UserId": user_id,
+            "Category": data.category,
+            "Reason": data.reason,
+            "ReportDate": datetime.utcnow().isoformat(),
+            "Status": "pending"
+        }
+    finally:
+        await pool.release(conn)

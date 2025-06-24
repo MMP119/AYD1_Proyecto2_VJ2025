@@ -136,6 +136,8 @@ ALTER TABLE `Company`
 -- 3. Ofertas de trabajo: marca de urgencia
 ALTER TABLE `Job`
   ADD COLUMN `IsUrgent` ENUM('Yes','No') DEFAULT 'No' AFTER `State`;
+  ADD COLUMN 'IsModified' ENUM('Yes', 'No') DEFAULT 'No' AFTER `IsUrgent`;
+
 
 -- 4. Tabla para recuperación de contraseña
 CREATE TABLE `PasswordReset` (
