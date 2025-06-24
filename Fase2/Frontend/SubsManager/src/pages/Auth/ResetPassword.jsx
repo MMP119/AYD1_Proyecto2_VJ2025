@@ -39,6 +39,9 @@ export default function ResetPassword() {
         setMessage("");
         setError("");
 
+        // remover espacios en blanco al inicio y al final del código
+        const trimmedCode = code.trim(); 
+
         if (password !== confirmPassword) {
             setError("Las contraseñas no coinciden.");
             return;
@@ -55,7 +58,7 @@ export default function ResetPassword() {
                 headers: { "Content-Type": "application/x-www-form-urlencoded" },
                 body: new URLSearchParams({
                     Email: email,
-                    Token: code,
+                    Token: trimmedCode, // <-- aquí usas el valor sin espacios
                     NewPassword: password
                 })
             });

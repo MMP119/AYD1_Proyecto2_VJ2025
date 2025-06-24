@@ -57,7 +57,8 @@ export default function Login() {
                     navigate("/company/dashboard");
                 }
             } else {
-                setError("Correo o contraseña incorrectos");
+                const errorData = await response.json();
+                setError(errorData.detail || "Error al iniciar sesion.");
             }
         } catch (err) {
             console.error("Error al iniciar sesión:", err);

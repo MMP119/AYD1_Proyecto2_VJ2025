@@ -281,6 +281,10 @@ async def login_user(request: Request, data: Login):
                         raise HTTPException(status_code=400, detail="Usuario o contraseña incorrectos")
 
             if entidad == "user":
+                # Verificar si el usuario está activo
+                print(f"Estado del usuario: {result[14]}")
+                if result[14] != "Active":
+                    raise HTTPException(status_code=403, detail="El usuario está deshabilitado. Contacte al administrador.")
                 # Verificar la contraseña del usuario
                 hashed_password = result[9]
                 if not bcrypt.checkpw(data.Password.encode('utf-8'), hashed_password.encode('utf-8')):
@@ -342,6 +346,7 @@ async def login_user(request: Request, data: Login):
     except HTTPException:
         raise
     except Exception as e:
+        print(f"Error al iniciar sesión: {e}")
         raise HTTPException(status_code=500, detail="Error interno al iniciar sesión")
     finally:
         pool.release(conn)
@@ -395,7 +400,7 @@ async def password_recovery(
 
             # Generar token de recuperación
             token = secrets.token_hex(5).upper()
-            expiration_time = datetime.utcnow() + timedelta(minutes=5)
+            expiration_time = datetime.now() + timedelta(minutes=5)
 
             # Guardar el token en la base de datos
             await cursor.execute("""
@@ -480,6 +485,10 @@ async def reset_password(
 
             db_token, expires_at, used = reset_row
 
+            # print(f"Token de la base de datos: {db_token}, Token proporcionado: {Token}")
+            # print(f"Fecha de expiración: {expires_at}, Usado: {used}")
+            # print(f"Fecha y hora actual: {datetime.now()}")
+
             # 3. Validar el token
             if db_token != Token:
                 raise HTTPException(status_code=400, detail="Token inválido.")
@@ -489,7 +498,7 @@ async def reset_password(
                 raise HTTPException(status_code=400, detail="El token ya fue utilizado.")
 
             # 5. Validar si el token ha expirado
-            if expires_at < datetime.utcnow():
+            if expires_at < datetime.now():
                 raise HTTPException(status_code=400, detail="El token ha expirado.")
 
             # 6. Hashear la nueva contraseña
