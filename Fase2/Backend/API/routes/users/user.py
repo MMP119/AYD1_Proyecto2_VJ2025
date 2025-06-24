@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Request, UploadFile, File
+from fastapi import APIRouter, HTTPException, Request, UploadFile, File, Body
 from pydantic import BaseModel
 from typing import List, Optional
 from datetime import datetime
@@ -9,6 +9,8 @@ from fastapi.responses import FileResponse, StreamingResponse
 from io import BytesIO
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
+import re
+import bcrypt
 
 
 router = APIRouter()
@@ -412,7 +414,6 @@ async def get_company_ratings(request: Request, CompanyId: int):
 
 
 
-
 # Modelo para reporte de empresa
 class CompanyReportCreate(BaseModel):
     category: str
@@ -463,6 +464,75 @@ async def report_company(request: Request, UserId: int, ApplicationJobId: int, d
                 "ReportDate": datetime.utcnow().isoformat(),
                 "Status": "pending"
             }
+    finally:
+        pool.release(conn)
+
+
+@router.put("/users/{user_id}/profile", response_model=dict)
+async def update_user_profile(
+    request: Request,
+    user_id: int,
+    user_data: dict = Body(...)
+):
+    """
+    Modifica la información del usuario, incluida la contraseña si se envía.
+    No permite modificar el correo ni archivos.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Verificar si el usuario existe
+            await cur.execute("SELECT * FROM User WHERE UserId = %s", (user_id,))
+            existing = await cur.fetchone()
+            if not existing:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Usuario no encontrado"
+                )
+
+            # Construir la consulta de actualización
+            fields = [
+                ("Name", user_data.get("Name", existing["Name"])),
+                ("LastName", user_data.get("LastName", existing["LastName"])),
+                ("CUI", user_data.get("CUI", existing["CUI"])),
+                ("Gender", user_data.get("Gender", existing["Gender"])),
+                ("Address", user_data.get("Address", existing["Address"])),
+                ("Phone", user_data.get("Phone", existing["Phone"])),
+                ("DateOfBirth", user_data.get("DateOfBirth", existing["DateOfBirth"]))
+            ]
+
+            # Si se envía password, la validamos y la hasheamos
+            if "Password" in user_data and user_data["Password"]:
+                password = user_data["Password"]
+                if (len(password) < 8 or
+                    not re.search(r'[a-z]', password) or
+                    not re.search(r'[A-Z]', password) or
+                    not re.search(r'[0-9]', password)):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="La contraseña debe tener al menos 8 caracteres, una minúscula, una mayúscula y un número."
+                    )
+                password_hash = bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt())
+                fields.append(("PasswordHash", password_hash))
+
+            set_clause = ", ".join([f"{f[0]} = %s" for f in fields])
+            values = [f[1] for f in fields] + [user_id]
+
+            update_query = f"UPDATE User SET {set_clause} WHERE UserId = %s"
+            await cur.execute(update_query, values)
+            await conn.commit()
+
+            # Retornar datos actualizados (sin la contraseña)
+            await cur.execute("SELECT UserId, Name, LastName, CUI, Gender, Address, Phone, DateOfBirth, Email, Active, RegistrationDate FROM User WHERE UserId = %s", (user_id,))
+            updated = await cur.fetchone()
+            return updated
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=str(e)
+        )
     finally:
         pool.release(conn)
 
