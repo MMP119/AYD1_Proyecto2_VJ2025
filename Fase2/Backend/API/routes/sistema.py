@@ -20,27 +20,6 @@ async def get_db_connection(request: Request):
     return pool, conn
 
 
-# class UserRegister(BaseModel):
-#     Name: str
-#     LastName: str
-#     CUI: str
-#     Gender: str
-#     Address: str
-#     Phone: str
-#     DateOfBirth: str
-#     Email: str
-#     Password: str
-
-# class CompanyRegister(BaseModel):
-#     CompanyName: str
-#     NIT: str
-#     Address: str
-#     Phone: str
-#     LineOfBusiness: str
-#     Email: str
-#     Password: str
-#     Image: UploadFile
-
 class Login(BaseModel):
     Email: str
     Password: str
@@ -49,6 +28,7 @@ class Login(BaseModel):
 @router.post("/register/user", status_code=201)
 async def register_user(
     request: Request,
+    Background_tasks: BackgroundTasks,
     Name: str = Form(...),
     LastName: str = Form(...),
     CUI: str = Form(...),
@@ -145,6 +125,23 @@ async def register_user(
                 verification_code
             ))
             await conn.commit()
+
+             # mandar correo electrónico
+            subject = "Codigo de verificación de email"
+            template_name = "email_verification.html"
+            context = {
+                "name": Name,
+                "token": verification_code,
+            }
+
+            Background_tasks.add_task(
+                send_email,
+                subject,
+                Email,
+                template_name,
+                context
+            )
+
             return {"status": "success", "message": "Usuario registrado exitosamente."}
     except HTTPException:
         raise
@@ -157,6 +154,7 @@ async def register_user(
 @router.post("/register/company", status_code=201)
 async def register_company(
     request: Request,
+    Background_tasks: BackgroundTasks,
     CompanyName: str = Form(...),
     NIT: str = Form(...),
     Address: str = Form(...),
@@ -225,7 +223,7 @@ async def register_company(
             )
 
             # codigo verificacion de email
-            code_verification = secrets.token_hex(4).upper()
+            verification_code = secrets.token_hex(4).upper()
 
             await cursor.execute("""
                 INSERT INTO Company (CompanyName, NIT, Address, Phone, LineOfBusiness, Email, PasswordHash, InstallationPhotoPath, EmailVerificationToken)
@@ -239,9 +237,27 @@ async def register_company(
                 Email,
                 hashed_password,
                 rel_path,
-                code_verification
+                verification_code
             ))
             await conn.commit()
+
+            # mandar correo electrónico
+             # mandar correo electrónico
+            subject = "Codigo de verificación de email"
+            template_name = "email_verification.html"
+            context = {
+                "name": CompanyName,
+                "token": verification_code,
+            }
+
+            Background_tasks.add_task(
+                send_email,
+                subject,
+                Email,
+                template_name,
+                context
+            )
+
             return {"status": "success", "message": "Empresa registrada exitosamente."}
 
     except HTTPException:
@@ -282,9 +298,9 @@ async def login_user(request: Request, data: Login):
 
             if entidad == "user":
                 # Verificar si el usuario está activo
-                print(f"Estado del usuario: {result[14]}")
-                if result[14] != "Active":
+                if result[10] != "Active":
                     raise HTTPException(status_code=403, detail="El usuario está deshabilitado. Contacte al administrador.")
+            
                 # Verificar la contraseña del usuario
                 hashed_password = result[9]
                 if not bcrypt.checkpw(data.Password.encode('utf-8'), hashed_password.encode('utf-8')):
@@ -302,6 +318,7 @@ async def login_user(request: Request, data: Login):
                     "Phone": result[6],
                     "DateOfBirth": result[7],
                     "Email": result[8],
+                    "IsEmailVerified": result[15]
                     }
 
             elif entidad == "company":
@@ -327,6 +344,8 @@ async def login_user(request: Request, data: Login):
                     "LineOfBusiness": result[5],
                     "Email": result[6],
                     "State": result[8],
+                    "IsEmailVerified": result[12]
+
                 }
             
             elif entidad == "admin":
@@ -528,3 +547,50 @@ async def reset_password(
     finally:
         pool.release(conn)
 
+
+@router.post("/validate-email")
+async def validate_email(
+    request: Request,
+    Token: str = Form(...),
+    UserId:  str = Form(...)
+):
+    """
+    Endpoint para validar el email del usuario o empresa.
+    """
+
+    pool, conn = await get_db_connection(request)
+    try:
+        async with conn.cursor() as cursor:
+            # Verificar si el token es válido
+            await cursor.execute("""
+                SELECT UserId, EmailVerificationToken FROM User WHERE UserId = %s AND EmailVerificationToken = %s
+            """, (UserId, Token))
+            user = await cursor.fetchone()
+
+            if not user:
+                await cursor.execute("""
+                    SELECT CompanyId, EmailVerificationToken FROM Company WHERE CompanyId = %s AND EmailVerificationToken = %s
+                """, (UserId, Token))
+                company = await cursor.fetchone()
+
+                if not company:
+                    raise HTTPException(status_code=400, detail="Token de verificación inválido o no encontrado.")
+
+                # Validar empresa
+                company_id = company[0]
+                await cursor.execute("UPDATE Company SET IsEmailVerified = 'Yes' WHERE CompanyId = %s", (company_id,))
+                await conn.commit()
+                return {"status": "success", "message": "Email de empresa validado exitosamente."}
+
+            # Validar usuario
+            user_id = user[0]
+            await cursor.execute("UPDATE User SET IsEmailVerified = 'Yes' WHERE UserId = %s", (user_id,))
+            await conn.commit()
+            return {"status": "success", "message": "Email de usuario validado exitosamente."}
+    
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail="Error interno al validar el email: " + str(e))
+    finally:
+        pool.release(conn)
