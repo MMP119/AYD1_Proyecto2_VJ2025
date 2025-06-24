@@ -19,6 +19,7 @@ export default function PublishJob() {
     MinimunAge: "",
     MaximunAge: "",
     Area: null,
+    IsUrgent: "No"
   });
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
@@ -100,6 +101,7 @@ export default function PublishJob() {
         MinimunAge: "",
         MaximunAge: "",
         Area: null, // Limpiar también el campo de área
+        IsUrgent: "No"
       });
     } catch (e) {
       setError(e.message || "Error desconocido.");
@@ -284,8 +286,20 @@ export default function PublishJob() {
               required
             />
           </div>
+            {/* Urgente */}
+          <div className="flex flex-col">
+            <label className="font-medium">¿Puesto urgente?</label>
+            <select
+              name="IsUrgent"
+              value={formData.IsUrgent}
+              onChange={handleChange}
+              className="p-2 border border-gray-300 rounded"
+            >
+              <option value="No">No</option>
+              <option value="Yes">Yes</option>
+            </select>
+          </div>
         </div>
-
         <button
           type="submit"
           className="mt-4 px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
