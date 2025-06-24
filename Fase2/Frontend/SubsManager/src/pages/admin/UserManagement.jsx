@@ -127,7 +127,12 @@ export default function UserManagement() {
         { method: "DELETE" }
       );
       if (res.ok) {
-        setUsers(prev => prev.filter(u => u.UserId !== userId));
+        // Actualiza solo el estado del usuario a 'Disabled'
+        setUsers(prev =>
+          prev.map(u =>
+            u.UserId === userId ? { ...u, Active: "Disabled" } : u
+          )
+        );
       } else {
         const data = await res.json();
         setError(data.message || "Error al desactivar el usuario.");

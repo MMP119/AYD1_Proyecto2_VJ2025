@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Request, Body
+from fastapi import APIRouter, HTTPException, Request, Body, Query
 from pydantic import BaseModel
 from typing import List
 from database import get_db_pool
@@ -400,5 +400,50 @@ async def update_user_profile(user_id: int, request: Request, user_data: dict = 
             await cur.execute("SELECT * FROM User WHERE UserId = %s", (user_id,))
             updated = await cur.fetchone()
             return updated
+    finally:
+        pool.release(conn)
+
+
+class CompanyRatingSummary(BaseModel):
+    CompanyId: int
+    CompanyName: str
+    AverageRating: float
+    RatingsCount: int
+    Comments: List[str]
+
+@router.get("/companies/{company_id}/ratings", response_model=CompanyRatingSummary)
+async def get_company_ratings(company_id: int, request: Request):
+    """
+    Devuelve el promedio de calificación, cantidad de valoraciones y lista de comentarios para una empresa.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Obtener promedio y cantidad
+            await cur.execute("""
+                SELECT 
+                    c.CompanyId,
+                    c.CompanyName,
+                    AVG(r.Rating) AS AverageRating,
+                    COUNT(r.RatingId) AS RatingsCount
+                FROM Company c
+                LEFT JOIN CompanyRating r ON c.CompanyId = r.CompanyId
+                WHERE c.CompanyId = %s
+                GROUP BY c.CompanyId
+            """, (company_id,))
+            summary = await cur.fetchone()
+            if not summary:
+                raise HTTPException(status_code=404, detail="Empresa no encontrada")
+
+            # Obtener comentarios
+            await cur.execute("""
+                SELECT Comment FROM CompanyRating
+                WHERE CompanyId = %s AND Comment IS NOT NULL AND Comment != ''
+            """, (company_id,))
+            comments = [row["Comment"] for row in await cur.fetchall()]
+
+            summary["AverageRating"] = float(summary["AverageRating"]) if summary["AverageRating"] is not None else 0.0
+            summary["Comments"] = comments
+            return summary
     finally:
         pool.release(conn)
