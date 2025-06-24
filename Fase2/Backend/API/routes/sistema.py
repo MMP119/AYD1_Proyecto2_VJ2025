@@ -20,16 +20,16 @@ async def get_db_connection(request: Request):
     return pool, conn
 
 
-class UserRegister(BaseModel):
-    Name: str
-    LastName: str
-    CUI: str
-    Gender: str
-    Address: str
-    Phone: str
-    DateOfBirth: str
-    Email: str
-    Password: str
+# class UserRegister(BaseModel):
+#     Name: str
+#     LastName: str
+#     CUI: str
+#     Gender: str
+#     Address: str
+#     Phone: str
+#     DateOfBirth: str
+#     Email: str
+#     Password: str
 
 # class CompanyRegister(BaseModel):
 #     CompanyName: str
@@ -47,43 +47,105 @@ class Login(BaseModel):
 
 
 @router.post("/register/user", status_code=201)
-async def register_user(request: Request, data: UserRegister):
+async def register_user(
+    request: Request,
+    Name: str = Form(...),
+    LastName: str = Form(...),
+    CUI: str = Form(...),
+    Gender: str = Form(...),
+    Address: str = Form(...),
+    Phone: str = Form(...),
+    DateOfBirth: str = Form(...),
+    Email: str = Form(...),
+    Password: str = Form(...),
+    Photo: UploadFile = File(...),
+    DpiPdf: UploadFile = File(...)
+):
+    
+    # Validar campos obligatorios
+    password = Password
+    if (len(password) < 8 or
+        not re.search(r'[a-z]', password) or
+        not re.search(r'[A-Z]', password) or
+        not re.search(r'[0-9]', password)):
+        raise HTTPException(
+            status_code=400,
+            detail="La contraseña debe tener al menos 8 caracteres, una minúscula, una mayúscula y un número."
+        )
+    
+    # Validar email
+    if not re.match(r"[^@]+@[^@]+\.[^@]+", Email):
+        raise HTTPException(status_code=400, detail="Correo electrónico no válido.")
+
+    # Validar foto
+    if Photo is None or Photo.filename == "" or not Photo.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="Debe subir una fotografía válida (imagen).")
+
+    # Validar PDF
+    if DpiPdf is None or DpiPdf.filename == "" or DpiPdf.content_type != "application/pdf":
+        raise HTTPException(status_code=400, detail="Debe subir un archivo PDF válido.")
+
+    # Guardar archivos
+    imgs_dir = "Data/UserPhotos"
+    pdfs_dir = "Data/UserDpiPdfs"
+    os.makedirs(imgs_dir, exist_ok=True)
+    os.makedirs(pdfs_dir, exist_ok=True)
+
+    photo_filename = f"{CUI}_{secrets.token_hex(4)}.jpg"
+    pdf_filename = f"{CUI}_{secrets.token_hex(4)}.pdf"
+    photo_path = os.path.join(imgs_dir, photo_filename)
+    pdf_path = os.path.join(pdfs_dir, pdf_filename)
+
+    with open(photo_path, "wb") as f:
+        content = await Photo.read()
+        f.write(content)
+    with open(pdf_path, "wb") as f:
+        content = await DpiPdf.read()
+        f.write(content)
+
+    rel_photo_path = os.path.relpath(photo_path, os.getcwd())
+    rel_pdf_path = os.path.relpath(pdf_path, os.getcwd())
+
     pool, conn = await get_db_connection(request)
-    try: 
+    try:
         async with conn.cursor() as cursor:
-            #verificar existencia de email
-            await cursor.execute("SELECT 1 FROM User WHERE Email = %s", (data.Email,))
+            # Verificar existencia de email y CUI
+            await cursor.execute("SELECT 1 FROM User WHERE Email = %s", (Email,))
             if await cursor.fetchone():
                 raise HTTPException(status_code=400, detail="Email ya registrado")
-            
-            await cursor.execute("SELECT 1 FROM User WHERE CUI = %s", (data.CUI,))
+            await cursor.execute("SELECT 1 FROM User WHERE CUI = %s", (CUI,))
             if await cursor.fetchone():
                 raise HTTPException(status_code=400, detail="CUI ya registrado")
-            
-            #hashear la contraseña
+
+            # Hashear la contraseña
             hashed_password = bcrypt.hashpw(
-                data.Password.encode('utf-8'), 
+                Password.encode('utf-8'), 
                 bcrypt.gensalt()
             )
 
-            #insertar usuario
+            # Generar código de verificación de email
+            verification_code = secrets.token_hex(4).upper()
+
+            # Insertar usuario
             await cursor.execute("""
-                INSERT INTO User (Name, LastName, CUI, Gender, Address, Phone, DateOfBirth, Email, PasswordHash)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """,(
-                data.Name,
-                data.LastName,
-                data.CUI,
-                data.Gender,
-                data.Address,
-                data.Phone,
-                data.DateOfBirth,
-                data.Email,
-                hashed_password
+                INSERT INTO User (Name, LastName, CUI, Gender, Address, Phone, DateOfBirth, Email, PasswordHash, PhotoPath, DpiPdfPath, EmailVerificationToken)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """, (
+                Name,
+                LastName,
+                CUI,
+                Gender,
+                Address,
+                Phone,
+                DateOfBirth,
+                Email,
+                hashed_password,
+                rel_photo_path,
+                rel_pdf_path,
+                verification_code
             ))
             await conn.commit()
-            return{"status": "success", "message": "Usuario registrado exitosamente."}
-        
+            return {"status": "success", "message": "Usuario registrado exitosamente."}
     except HTTPException:
         raise
     except Exception as e:
@@ -307,3 +369,69 @@ async def validate_admin_archive(request: Request, file: UploadFile = File(...))
                 return {"valid": False, "detail": "Archivo de clave incorrecto"}
     finally:
         pool.release(conn)
+
+
+@router.post("/password-recovery")
+async def password_recovery(
+    request: Request,
+    Background_tasks: BackgroundTasks,
+    Email: EmailStr = Form(...)
+):
+    """
+    Inicia el proceso de recuperación de contraseña enviando un correo electrónico con un enlace de restablecimiento.
+    """
+    pool, conn = await get_db_connection(request)
+    try:
+        async with conn.cursor() as cursor:
+            # Verificar si el email existe en la base de datos
+            await cursor.execute("SELECT Id FROM User WHERE Email = %s", (Email,))
+            user = await cursor.fetchone()
+
+            if not user:
+                raise HTTPException(status_code=404, detail="Email no encontrado")
+
+            user_id = user[0]
+            name = user[1]  
+
+            # Generar token de recuperación
+            token = secrets.token_hex(5).upper()
+            expiration_time = datetime.utcnow() + timedelta(minutes=2)
+
+            # Guardar el token en la base de datos
+            await cursor.execute("""
+                INSERT INTO PasswordReset (UserId, Token, ExpiresAt)
+                VALUES (%s, %s, %s)
+            """, (user_id, token, expiration_time ))
+            await conn.commit()
+
+            # mandar correo electrónico
+            subject = "Recuperación de contraseña"
+            template_name = "password_recovery.html"
+            context = {
+                "name": name,
+                "token": token,
+                "expiration": expiration_time.strftime("%Y-%m-%d %H:%M:%S")
+            }
+
+            Background_tasks.add_task(
+                send_email,
+                subject,
+                Email,
+                template_name,
+                context
+            )
+
+            return {
+                "status": "success", 
+                "message": "Correo de recuperación enviado exitosamente.",
+                "Id": user_id
+            }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail="Error interno al iniciar recuperación de contraseña")
+    finally:
+        pool.release(conn)
+
+

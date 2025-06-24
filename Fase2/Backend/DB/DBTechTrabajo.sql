@@ -122,9 +122,7 @@ ALTER TABLE `User`
   ADD COLUMN `PhotoPath`            VARCHAR(255)  AFTER `DateOfBirth`,
   ADD COLUMN `DpiPdfPath`           VARCHAR(255)  AFTER `PhotoPath`,
   ADD COLUMN `EmailVerificationToken` VARCHAR(100) AFTER `PasswordHash`,
-  ADD COLUMN `IsEmailVerified`      ENUM('Yes','No') DEFAULT 'No' AFTER `EmailVerificationToken`,
-  ADD COLUMN `PasswordResetToken`   VARCHAR(100)  AFTER `IsEmailVerified`,
-  ADD COLUMN `PasswordResetExpiry`  DATETIME      AFTER `PasswordResetToken`;
+  ADD COLUMN `IsEmailVerified`      ENUM('Yes','No') DEFAULT 'No' AFTER `EmailVerificationToken`;
 
 -- 2. Empresas: foto de instalaciones, token/verificación email, fecha de aprobación
 ALTER TABLE `Company`

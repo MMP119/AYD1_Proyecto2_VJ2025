@@ -19,6 +19,8 @@
 }
 ```
 
+Se requiere de una fotografia y un pdf con el dpi
+
 **Response 201**
 
 ```json
@@ -44,6 +46,8 @@
   "Password": "Xyz98765"
 }
 ```
+
+Se requiere de una fotografia
 
 **Response 201**
 
