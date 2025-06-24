@@ -62,6 +62,7 @@ async def register_user(
     DpiPdf: UploadFile = File(...)
 ):
     
+    # Validar campos obligatorios
     password = Password
     if (len(password) < 8 or
         not re.search(r'[a-z]', password) or
@@ -368,3 +369,69 @@ async def validate_admin_archive(request: Request, file: UploadFile = File(...))
                 return {"valid": False, "detail": "Archivo de clave incorrecto"}
     finally:
         pool.release(conn)
+
+
+@router.post("/password-recovery")
+async def password_recovery(
+    request: Request,
+    Background_tasks: BackgroundTasks,
+    Email: EmailStr = Form(...)
+):
+    """
+    Inicia el proceso de recuperación de contraseña enviando un correo electrónico con un enlace de restablecimiento.
+    """
+    pool, conn = await get_db_connection(request)
+    try:
+        async with conn.cursor() as cursor:
+            # Verificar si el email existe en la base de datos
+            await cursor.execute("SELECT Id FROM User WHERE Email = %s", (Email,))
+            user = await cursor.fetchone()
+
+            if not user:
+                raise HTTPException(status_code=404, detail="Email no encontrado")
+
+            user_id = user[0]
+            name = user[1]  
+
+            # Generar token de recuperación
+            token = secrets.token_hex(5).upper()
+            expiration_time = datetime.utcnow() + timedelta(minutes=2)
+
+            # Guardar el token en la base de datos
+            await cursor.execute("""
+                INSERT INTO PasswordReset (UserId, Token, ExpiresAt)
+                VALUES (%s, %s, %s)
+            """, (user_id, token, expiration_time ))
+            await conn.commit()
+
+            # mandar correo electrónico
+            subject = "Recuperación de contraseña"
+            template_name = "password_recovery.html"
+            context = {
+                "name": name,
+                "token": token,
+                "expiration": expiration_time.strftime("%Y-%m-%d %H:%M:%S")
+            }
+
+            Background_tasks.add_task(
+                send_email,
+                subject,
+                Email,
+                template_name,
+                context
+            )
+
+            return {
+                "status": "success", 
+                "message": "Correo de recuperación enviado exitosamente.",
+                "Id": user_id
+            }
+        
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail="Error interno al iniciar recuperación de contraseña")
+    finally:
+        pool.release(conn)
+
+
