@@ -45,7 +45,7 @@ async def list_jobs(request: Request):
             await cur.execute("""
                 SELECT j.JobId, j.CompanyId, j.AreaId, a.AreaName, j.JobName,
                     j.Location, j.Salary, j.TypeOfContract, j.WorkDay,
-                    j.Mode, j.Description, j.PublicationDate, j.State,
+                    j.Mode, j.Description, j.PublicationDate, j.State, j.IsUrgent,
                     c.CompanyName
                 FROM Job j
                 JOIN Company c ON j.CompanyId = c.CompanyId

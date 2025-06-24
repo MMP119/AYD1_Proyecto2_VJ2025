@@ -310,6 +310,8 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
 ```json
 [
   {
+  "AreaId":1,
+  "AreaName":"desarrollo",
   "JobId": 101,
   "JobName": "Analista IT",
   "CompanyName": "MiConsultora",
