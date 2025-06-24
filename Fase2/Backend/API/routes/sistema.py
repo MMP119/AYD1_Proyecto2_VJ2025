@@ -384,7 +384,7 @@ async def password_recovery(
     try:
         async with conn.cursor() as cursor:
             # Verificar si el email existe en la base de datos
-            await cursor.execute("SELECT Id FROM User WHERE Email = %s", (Email,))
+            await cursor.execute("SELECT UserId, Name FROM User WHERE Email = %s", (Email,))
             user = await cursor.fetchone()
 
             if not user:
@@ -395,7 +395,7 @@ async def password_recovery(
 
             # Generar token de recuperación
             token = secrets.token_hex(5).upper()
-            expiration_time = datetime.utcnow() + timedelta(minutes=2)
+            expiration_time = datetime.utcnow() + timedelta(minutes=5)
 
             # Guardar el token en la base de datos
             await cursor.execute("""
@@ -410,7 +410,7 @@ async def password_recovery(
             context = {
                 "name": name,
                 "token": token,
-                "expiration": expiration_time.strftime("%Y-%m-%d %H:%M:%S")
+                "expiration": expiration_time.strftime("%d-%m-%Y %H:%M:%S")
             }
 
             Background_tasks.add_task(
@@ -430,8 +430,92 @@ async def password_recovery(
     except HTTPException:
         raise
     except Exception as e:
+        print(f"Error al iniciar recuperación de contraseña: {e}")
         raise HTTPException(status_code=500, detail="Error interno al iniciar recuperación de contraseña")
     finally:
         pool.release(conn)
 
+@router.post("/reset-password")
+async def reset_password(
+    request: Request,
+    Email: str = Form(...),
+    Token: str = Form(...),
+    NewPassword: str = Form(...)
+):
+    """
+    Restablece la contraseña del usuario utilizando el token de recuperación.
+    """
+
+    # Validar nueva contraseña
+    if (len(NewPassword) < 8 or
+        not re.search(r'[a-z]', NewPassword) or
+        not re.search(r'[A-Z]', NewPassword) or
+        not re.search(r'[0-9]', NewPassword)):
+        raise HTTPException(
+            status_code=400,
+            detail="La contraseña debe tener al menos 8 caracteres, una minúscula, una mayúscula y un número."
+        )
+    
+    pool, conn = await get_db_connection(request)
+    try:
+        async with conn.cursor() as cursor:
+            # 1. Obtener el id del usuario por el correo y validar que existe
+            await cursor.execute("SELECT UserId FROM User WHERE Email = %s", (Email,))
+            user = await cursor.fetchone()
+            if not user:
+                raise HTTPException(status_code=404, detail="Correo electrónico no encontrado.")
+            user_id = user[0]
+
+            # 2. Obtener el último registro de PasswordReset para ese usuario
+            await cursor.execute("""
+                SELECT Token, ExpiresAt, Used 
+                FROM PasswordReset 
+                WHERE UserId = %s 
+                ORDER BY ResetId DESC 
+                LIMIT 1
+            """, (user_id,))
+            reset_row = await cursor.fetchone()
+            if not reset_row:
+                raise HTTPException(status_code=400, detail="No hay solicitud de recuperación para este usuario.")
+
+            db_token, expires_at, used = reset_row
+
+            # 3. Validar el token
+            if db_token != Token:
+                raise HTTPException(status_code=400, detail="Token inválido.")
+
+            # 4. Validar si el token ya fue usado
+            if used == "Yes":
+                raise HTTPException(status_code=400, detail="El token ya fue utilizado.")
+
+            # 5. Validar si el token ha expirado
+            if expires_at < datetime.utcnow():
+                raise HTTPException(status_code=400, detail="El token ha expirado.")
+
+            # 6. Hashear la nueva contraseña
+            hashed_password = bcrypt.hashpw(
+                NewPassword.encode('utf-8'), 
+                bcrypt.gensalt()
+            )
+
+            # 7. Actualizar la contraseña del usuario
+            await cursor.execute("""
+                UPDATE User SET PasswordHash = %s WHERE UserId = %s
+            """, (hashed_password, user_id))
+
+            # 8. Marcar el token como usado
+            await cursor.execute("""
+                UPDATE PasswordReset SET Used = 'Yes' WHERE UserId = %s AND Token = %s
+            """, (user_id, Token))
+
+            await conn.commit()
+
+            return {"status": "success", "message": "Contraseña restablecida exitosamente."}
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"Error al restablecer la contraseña: {e}")
+        raise HTTPException(status_code=500, detail="Error interno al restablecer la contraseña")
+    finally:
+        pool.release(conn)
 

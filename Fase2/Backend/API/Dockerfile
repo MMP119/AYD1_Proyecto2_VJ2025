@@ -28,6 +28,11 @@ COPY --from=builder /install/deps /usr/local
 # Copiar el resto de la aplicación
 COPY . /app
 
+# Instalar tzdata y configurar zona horaria
+RUN apt-get update && apt-get install -y tzdata && \
+    ln -fs /usr/share/zoneinfo/America/Guatemala /etc/localtime && \
+    dpkg-reconfigure -f noninteractive tzdata
+
 # Cambiar permisos 
 RUN chown -R appuser:appgroup /app
 
