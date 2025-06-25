@@ -6,7 +6,7 @@ deploy_dev:
   tags:
     - local
   only:
-    - develop
+    - test
   script:
     - echo "Starting deployment to development environment"
     - cp "$ENV_PROD" fase2/.env.prod
