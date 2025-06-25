@@ -3,11 +3,14 @@ stages:
   - deploy 
 
 build_image_prod:
+  only:
+    - test
   stage: build
   tags:
     - local
   script:
     - echo "Building Docker images"
+    - cp "$ENV_PROD" Fase2/.env.prod
     - cd Fase2
     - docker-compose -f docker-compose.prod.yaml build
 
