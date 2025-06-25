@@ -318,6 +318,8 @@ async def login_user(request: Request, data: Login):
                     "Phone": result[6],
                     "DateOfBirth": result[7],
                     "Email": result[8],
+                    "PhotoPath": result[12],
+                    "DpiPdfPath": result[13],
                     "IsEmailVerified": result[15]
                     }
 
