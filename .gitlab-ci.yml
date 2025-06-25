@@ -1,7 +1,17 @@
 stages:
+  - build
   - deploy 
 
-deploy_dev:
+build_image_prod:
+  stage: build
+  tags:
+    - local
+  script:
+    - echo "Building Docker images"
+    - cd Fase2
+    - docker-compose -f docker-compose.prod.yaml build
+
+deploy_prod:
   stage: deploy
   tags:
     - local
@@ -13,4 +23,4 @@ deploy_dev:
     - cd Fase2
     - docker-compose -f docker-compose.prod.yaml stop
     - docker-compose -f docker-compose.prod.yaml rm -f
-    - docker-compose -f docker-compose.prod.yaml up -d --build
+    - docker-compose -f docker-compose.prod.yaml up -d
