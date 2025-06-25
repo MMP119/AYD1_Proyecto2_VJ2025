@@ -41,6 +41,7 @@ async def list_jobs(request: Request):
     """
     Lista todas las ofertas activas mostrando todos los detalles de cada oferta,
     incluyendo los requerimientos.
+    Solo muestra ofertas de empresas aprobadas.
     """
     pool, conn = await get_conn(request)
     try:
@@ -54,6 +55,7 @@ async def list_jobs(request: Request):
                 JOIN Company c ON j.CompanyId = c.CompanyId
                 JOIN Area a ON j.AreaId = a.AreaId
                 WHERE j.State = 'active'
+                  AND c.State = 'approved'
             """)
             jobs = await cur.fetchall()
             # Obtener requerimientos para cada job
