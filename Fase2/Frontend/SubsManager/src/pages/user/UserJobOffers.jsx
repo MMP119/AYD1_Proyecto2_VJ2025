@@ -66,6 +66,40 @@ export default function UserJobOffers() {
 
     const handleFileChange = (e) => setCvFile(e.target.files[0]);
 
+
+    //Para descargar la oferta de trabajo
+    const handleDownload = async () => {
+        //GET /jobs/{JobId}/print-pdf
+        if (!selectedJob) {
+            alert("Por favor, selecciona una oferta para descargar.");
+            return;
+        }
+        try {
+            const response = await fetch(`${url_fetch}/jobs/${selectedJob.JobId}/print-pdf`, {
+                method: 'GET',
+                headers: {
+                    'Content-Type': 'application/pdf',
+                },
+            });
+
+            if (!response.ok) {
+                throw new Error("Error al descargar la oferta de trabajo");
+            }
+
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${selectedJob.JobName}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        } catch (error) {
+            console.error("Error al descargar la oferta de trabajo:", error);
+            alert("Error al descargar la oferta de trabajo: " + error.message);
+        }
+    }
+
     const handleApply = async () => {
         if (!selectedJob || !cvFile) {
             alert("Por favor, selecciona un CV para aplicar.");
@@ -263,6 +297,12 @@ export default function UserJobOffers() {
                                         onClick={handleApply}
                                         disabled={!cvFile}
                                     >Aplicar</button>
+                                    <button
+                                        className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
+                                        onClick={handleDownload}
+                                        disabled={!selectedJob}
+                                    >Descargar
+                                    </button>
                                 </div>
                             </>
                         )}
