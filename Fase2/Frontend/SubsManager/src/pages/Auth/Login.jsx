@@ -28,6 +28,25 @@ export default function Login() {
         setError(""); // Limpiar error al escribir
     };
 
+    // Función auxiliar para login de usuario
+    const handleUserLogin = (data) => {
+        login({
+            id: data.Id,
+            name: data.Name,
+            lastname: data.LastName,
+            cui: data.CUI,
+            gender: data.Gender,
+            address: data.Address,
+            phone: data.Phone,
+            birthdate: data.DateOfBirth,
+            email: data.Email,
+            photo: data.PhotoPath,
+            dpi_pdf: data.DpiPdfPath,
+            role: data.entidad
+        });
+        navigate("/user/dashboard");
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         setLoading(true);
@@ -68,8 +87,10 @@ export default function Login() {
                 if (data.entidad === "admin") {
                     setShowAdminModal(true);
                     setAdminData(data);
+
                 } else if (data.entidad === "user") {
-                    navigate("/user/dashboard");
+                    handleUserLogin(data);
+
                 } else if (data.entidad === "company") {
                     navigate("/company/dashboard");
                 }
@@ -133,16 +154,26 @@ export default function Login() {
             });
             const data = await res.json();
             if (res.ok && data.status === "success") {
-                setShowVerifyModal(false);
-                setVerifyCode("");
-                setPendingUserId(null);
-                setPendingRole(null);
-                // Redirige según el rol
-                if (pendingRole === "user") {
-                    navigate("/user/dashboard");
-                } else if (pendingRole === "company") {
-                    navigate("/company/dashboard");
+                // Vuelve a hacer login para obtener los datos completos y guardarlos en el contexto
+                const loginRes = await fetch(`${url_fetch}/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        Email: form.email,
+                        Password: form.password
+                    })
+                });
+                if (loginRes.ok) {
+                    const loginData = await loginRes.json();
+                    if (pendingRole === "user") {
+                        handleUserLogin(loginData);
+                    } else if (pendingRole === "company") {
+                        navigate("/company/dashboard");
+                    }
+                } else {
+                    setVerifyError("No se pudo iniciar sesión automáticamente. Inicia sesión manualmente.");
                 }
+                // No es necesario cerrar el modal manualmente, el cambio de ruta lo hará
             } else {
                 setVerifyError(data.detail || "Código incorrecto.");
             }

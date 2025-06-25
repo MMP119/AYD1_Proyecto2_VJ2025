@@ -152,7 +152,20 @@ export default function Register() {
                         <AuthInput label="Nombre" name="Name" value={userForm.Name} onChange={handleUserChange} />
                         <AuthInput label="Apellido" name="LastName" value={userForm.LastName} onChange={handleUserChange} />
                         <AuthInput label="CUI" name="CUI" value={userForm.CUI} onChange={handleUserChange} />
-                        <AuthInput label="Género" name="Gender" value={userForm.Gender} onChange={handleUserChange} />
+                        <div>
+                            <label className="block mb-1 font-medium">Género</label>
+                            <select
+                                name="Gender"
+                                value={userForm.Gender}
+                                onChange={handleUserChange}
+                                className="block w-full px-3 py-2 border rounded-md"
+                                required
+                            >
+                                <option value="">Selecciona género</option>
+                                <option value="Femenino">Femenino</option>
+                                <option value="Masculino">Masculino</option>
+                            </select>
+                        </div>
                         <AuthInput label="Dirección" name="Address" value={userForm.Address} onChange={handleUserChange} />
                         <AuthInput label="Teléfono" name="Phone" value={userForm.Phone} onChange={handleUserChange} />
                         <AuthInput label="Fecha de Nacimiento" name="DateOfBirth" type="date" value={userForm.DateOfBirth} onChange={handleUserChange} />
