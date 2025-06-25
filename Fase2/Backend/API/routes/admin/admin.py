@@ -9,6 +9,7 @@ from io import BytesIO
 from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
 from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse
 
 
 router = APIRouter()
@@ -21,6 +22,9 @@ async def get_conn(request: Request):
 class Decision(BaseModel):
     approved: bool
 
+
+class DecisionR(BaseModel):
+    valid: bool 
 
 
 @router.get("/companies/pending", response_model=List[dict]) #lista las empresas con state='pending'.
@@ -40,23 +44,49 @@ async def pending_companies(request: Request):
 
 
 @router.post("/companies/{CompanyId}/decision")
-async def decide_company(request: Request, CompanyId: int, data: Decision): #Aprueba o rechaza una empresa pendiente.
+async def decide_company(request: Request, CompanyId: int, data: Decision):
+    """
+    Aprueba o rechaza una empresa pendiente, y siempre devuelve la foto de instalaciones.
+    """
     pool, conn = await get_conn(request)
     try:
-        new_state = 'approved' if data.approved else 'rejected'
-        async with conn.cursor() as cur:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # 1) Obtener la empresa y su foto
             await cur.execute(
-                "UPDATE Company SET State=%s WHERE CompanyId=%s AND State='pending'",
-                (new_state, CompanyId)
+                "SELECT State, InstallationPhotoPath FROM Company WHERE CompanyId = %s",
+                (CompanyId,)
             )
-            if cur.rowcount == 0:
-                raise HTTPException(404, "Empresa no encontrada o ya procesada")
-            await conn.commit()
-        msg = "Empresa aprobada." if data.approved else "Empresa rechazada."
-        return {"CompanyId": CompanyId, "approved": data.approved, "message": msg}
+            company = await cur.fetchone()
+            if not company:
+                raise HTTPException(404, detail="Empresa no encontrada")
+
+            photo = company.get("InstallationPhotoPath")
+            if not photo:
+                raise HTTPException(404, detail="Fotografía de la empresa no encontrada")
+
+            # 2) Si está pendiente, actualizamos a approved/rejected
+            if company["State"] == "pending":
+                new_state = "approved" if data.approved else "rejected"
+                await cur.execute(
+                    "UPDATE Company SET State = %s WHERE CompanyId = %s",
+                    (new_state, CompanyId)
+                )
+                await conn.commit()
+                msg = "Empresa aprobada." if data.approved else "Empresa rechazada."
+            else:
+                # Ya estaba procesada: no cambiamos el estado
+                msg = f"Empresa ya estaba '{company['State']}', no se modificó."
+
+        # 3) Devolvemos siempre la ruta de la foto
+        return JSONResponse({
+            "CompanyId": CompanyId,
+            "previousState": company["State"],
+            "approved": data.approved if company["State"] == "pending" else None,
+            "message": msg,
+            "InstallationPhotoPath": photo
+        })
     finally:
         pool.release(conn)
-
 
 
 @router.get("/companies/approved", response_model=List[dict]) #Lista todas las empresas con state='approved'.
@@ -555,3 +585,74 @@ async def generate_custom_report(request: Request):
             return StreamingResponse(BytesIO(pdf_data), media_type="application/pdf", headers={"Content-Disposition": "attachment; filename=custom_report.pdf"})
     finally:
         pool.release(conn)
+
+@router.get("/reports/users", response_model=List[dict])
+async def list_user_reports(request: Request):
+    """
+    Muestra todos los reportes realizados por las empresas contra los usuarios.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Consulta con JOIN para obtener el nombre de la empresa
+            await cur.execute("""
+                SELECT ur.ReportId, ur.UserId, ur.Category, ur.Reason, ur.Status, ur.ReportDate, 
+                       c.CompanyName
+                FROM UserReport ur
+                JOIN Company c ON ur.CompanyId = c.CompanyId
+                ORDER BY ur.ReportDate DESC
+            """)
+            return await cur.fetchall()
+    finally:
+        pool.release(conn)
+
+
+@router.post("/reports/users/{report_id}/decision", response_model=dict)
+async def process_user_report(report_id: int, request: Request, decision: DecisionR):
+    """
+    Permite al administrador procesar un reporte de usuario.
+    - Si la denuncia es válida, el administrador puede dar de baja al usuario.
+    - Si la denuncia no es válida, el administrador puede rechazar el reporte.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Obtener el reporte con el nombre de la empresa
+            await cur.execute("""
+                SELECT ur.ReportId, ur.UserId, ur.Category, ur.Reason, ur.Status, ur.ReportDate, 
+                       c.CompanyName
+                FROM UserReport ur
+                JOIN Company c ON ur.CompanyId = c.CompanyId
+                WHERE ur.ReportId = %s
+            """, (report_id,))
+            report = await cur.fetchone()
+
+            if not report:
+                raise HTTPException(status_code=404, detail="Reporte no encontrado")
+
+            # Procesar la denuncia
+            if decision.valid:
+                # Si la denuncia es válida, desactivar al usuario
+                await cur.execute("UPDATE `User` SET Active = 'Disabled' WHERE UserId = %s", (report["UserId"],))
+                await conn.commit()
+
+                # Cambiar el estado del reporte a "resuelto"
+                await cur.execute("UPDATE UserReport SET Status = 'resolved' WHERE ReportId = %s", (report_id,))
+            else:
+                # Si la denuncia no es válida, marcarla como "rechazada"
+                await cur.execute("UPDATE UserReport SET Status = 'rejected' WHERE ReportId = %s", (report_id,))
+                await conn.commit()
+
+            # Retornar el resultado del procesamiento
+            return {
+                "ReportId": report_id,
+                "UserId": report["UserId"],
+                "CompanyName": report["CompanyName"],
+                "Status": "resolved" if decision.valid else "rejected",
+                "message": "Usuario dado de baja" if decision.valid else "Reporte rechazado"
+            }
+    finally:
+        pool.release(conn)
+
+
+        
