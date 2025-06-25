@@ -41,6 +41,7 @@ async def list_jobs(request: Request):
     """
     Lista todas las ofertas activas mostrando todos los detalles de cada oferta,
     incluyendo los requerimientos.
+    Solo muestra ofertas de empresas aprobadas.
     """
     pool, conn = await get_conn(request)
     try:
@@ -54,6 +55,7 @@ async def list_jobs(request: Request):
                 JOIN Company c ON j.CompanyId = c.CompanyId
                 JOIN Area a ON j.AreaId = a.AreaId
                 WHERE j.State = 'active'
+                  AND c.State = 'approved'
             """)
             jobs = await cur.fetchall()
             # Obtener requerimientos para cada job
@@ -578,5 +580,47 @@ async def update_user_profile(
             """, (user_id,))
             updated = await cur.fetchone()
             return updated
+    finally:
+        pool.release(conn)
+
+
+@router.get("/user/companies/with-jobs", response_model=List[dict])
+async def list_active_companies_with_jobs(request: Request):
+    """
+    Devuelve todas las empresas activas (aprobadas) con toda su información
+    y un listado de sus ofertas de trabajo activas, incluyendo requisitos.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Obtener todas las empresas activas
+            await cur.execute("""
+                SELECT *
+                FROM Company
+                WHERE State = 'approved'
+            """)
+            companies = await cur.fetchall()
+
+            # Para cada empresa, obtener sus trabajos activos y requisitos
+            for company in companies:
+                await cur.execute("""
+                    SELECT *
+                    FROM Job
+                    WHERE CompanyId = %s AND State = 'active'
+                """, (company["CompanyId"],))
+                jobs = await cur.fetchall()
+                # Para cada job, obtener requisitos
+                for job in jobs:
+                    await cur.execute("""
+                        SELECT MinimumEducation, YearsOfExperience, languages,
+                            MinimunAge, MaximunAge
+                        FROM PositionRequirement
+                        WHERE JobId = %s
+                    """, (job["JobId"],))
+                    reqs = await cur.fetchone()
+                    job["Requirements"] = reqs or {}
+                company["Jobs"] = jobs
+
+            return companies
     finally:
         pool.release(conn)

@@ -26,6 +26,7 @@ import CompanyPostJob from "../pages/companys/PostJob";
 import CompanyJobHistory from "../pages/companys/JobHistory";
 import CompanyProfile from "../pages/companys/UpdatePerfil";
 import ManageJobs from "../pages/companys/ModifyJobs";
+import UserCompanies from "../pages/user/UserCompanies";
 
 export default function AppRoutes() {
     return (
@@ -116,6 +117,15 @@ export default function AppRoutes() {
                 element={
                     <ProtectedRoute role="user">
                         <UserProfile />
+                    </ProtectedRoute>
+                }
+            />
+
+            <Route
+                path="/user/companies"
+                element={
+                    <ProtectedRoute role="user">
+                        <UserCompanies />
                     </ProtectedRoute>
                 }
             />

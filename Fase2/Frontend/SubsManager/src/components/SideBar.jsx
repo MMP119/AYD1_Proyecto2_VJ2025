@@ -18,6 +18,7 @@ export default function Sidebar() {
     links = [
         { path: "/user/dashboard", label: "Dashboard" },
         { path: "/user/job-offers", label: "Ofertas de trabajo" },
+        { path: "/user/companies", label: "Empresas" },
         { path: "/user/job-applications", label: "Mis Postulaciones" },
         { path: "/user/profile", label: "Perfil" },
     ] 
