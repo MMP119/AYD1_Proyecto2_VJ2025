@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Request, BackgroundTasks
+from fastapi import APIRouter, HTTPException, Request, BackgroundTasks, Form, UploadFile, File
 from pydantic import BaseModel
 from typing import List
 from datetime import datetime
@@ -47,15 +47,6 @@ class CompanyProfileResponse(BaseModel):
     LineOfBusiness: str
     Email: str
     InstallationPhotoPath: str | None
-
-
-class CompanyProfileUpdate(BaseModel):
-    CompanyName: Optional[str] = None
-    NIT: Optional[str] = None
-    Address: Optional[str] = None
-    Phone: Optional[str] = None
-    LineOfBusiness: Optional[str] = None
-    InstallationPhotoPath: Optional[str] = None
 
 
 class JobUpdate(BaseModel):
@@ -361,10 +352,20 @@ async def get_company_profile(request: Request, CompanyId: int):
 
 
 @router.put("/companies/{CompanyId}/profile", status_code=200, response_model=dict)
-async def update_company_profile(request: Request, CompanyId: int, data: CompanyProfileUpdate):
+async def update_company_profile(
+    request: Request,
+    CompanyId: int,
+    CompanyName: str = Form(None),
+    NIT: str = Form(None),
+    Address: str = Form(None),
+    Phone: str = Form(None),
+    LineOfBusiness: str = Form(None),
+    file: UploadFile = File(None),
+):
     """
     Permite actualizar todos los campos del perfil salvo el email.
-    Solo los que vengan en el JSON serán modificados.
+    Si se envía un archivo (file), lo guarda y actualiza InstallationPhotoPath.
+    Solo los campos presentes en el form se modifican.
     """
     pool, conn = await get_db_pool(request.app), None
     conn = await pool.acquire()
@@ -373,20 +374,46 @@ async def update_company_profile(request: Request, CompanyId: int, data: Company
             # Verificar existencia
             await cur.execute("SELECT 1 FROM Company WHERE CompanyId = %s", (CompanyId,))
             if not await cur.fetchone():
-                raise HTTPException(status_code=404, detail="Empresa no encontrada")
+                raise HTTPException(404, "Empresa no encontrada")
 
-            # Construir dinámicamente el UPDATE
             updates = []
             params = []
-            for field in ["CompanyName","NIT","Address","Phone","LineOfBusiness","InstallationPhotoPath"]:
-                value = getattr(data, field)
+
+            # Campos de texto
+            for field_name, value in [
+                ("CompanyName", CompanyName),
+                ("NIT", NIT),
+                ("Address", Address),
+                ("Phone", Phone),
+                ("LineOfBusiness", LineOfBusiness),
+            ]:
                 if value is not None:
-                    updates.append(f"{field} = %s")
+                    updates.append(f"{field_name} = %s")
                     params.append(value)
+
+            # Si enviaron un archivo, lo guardamos
+            if file:
+                # asegurarse de que la carpeta exista
+                upload_dir = os.path.join(os.getcwd(), "Data", "CompanyImages")
+                os.makedirs(upload_dir, exist_ok=True)
+                # nombre único
+                timestamp = int(datetime.utcnow().timestamp())
+                ext = os.path.splitext(file.filename)[1]
+                filename = f"company_{CompanyId}_{timestamp}{ext}"
+                file_path = os.path.join(upload_dir, filename)
+                # escribir
+                with open(file_path, "wb") as f:
+                    content = await file.read()
+                    f.write(content)
+                # path relativo a /Data
+                rel_path = os.path.relpath(file_path, os.getcwd())
+                updates.append("InstallationPhotoPath = %s")
+                params.append(rel_path)
 
             if not updates:
                 return {"CompanyId": CompanyId, "message": "No hay cambios que aplicar."}
 
+            # Ejecutar UPDATE dinámico
             params.append(CompanyId)
             sql = f"UPDATE Company SET {', '.join(updates)} WHERE CompanyId = %s"
             await cur.execute(sql, tuple(params))
