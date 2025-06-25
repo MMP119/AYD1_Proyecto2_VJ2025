@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import DashboardLayout from "../../components/DashboardLayout";
 import { useAuth } from "../../context/AuthContext";
 import url_fetch from '../../enviroment';
@@ -6,12 +6,12 @@ import { useNavigate } from "react-router-dom";
 import fotoUser from "../../components/assets/fotoUser.png";
 
 export default function UserProfile() {
-    const { user } = useAuth();
+    const { user, login } = useAuth();
 
     const profile = {
         UserId: user?.id,
         Name: user?.name,
-        Lastname: user?.lastname,
+        LastName: user?.lastname,
         CUI: user?.cui,
         Gender: user?.gender,
         Birthdate: user?.birthdate,
@@ -30,18 +30,15 @@ export default function UserProfile() {
     const [mensaje, setMensaje] = useState({ text: "", type: "" });
     const [mostrarPassword, setMostrarPassword] = useState(false);
     const [cambiarPassword, setCambiarPassword] = useState(false);
-    const [countdown, setCountdown] = useState(3);
     const navigate = useNavigate();
 
+    // Referencias para los inputs de archivo
+    const photoInputRef = useRef(null);
+    const dpiPdfInputRef = useRef(null);
+
     useEffect(() => {
-        if (mensaje.type === "success" && countdown > 0) {
-            const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
-            return () => clearTimeout(timer);
-        }
-        if (mensaje.type === "success" && countdown === 0) {
-            navigate("/");
-        }
-    }, [mensaje, countdown, navigate]);
+        // Solo muestra el mensaje, sin redireccionar ni countdown
+    }, [mensaje, navigate]);
 
     const handleChange = (e) => {
         setPerfil({ ...perfil, [e.target.name]: e.target.value });
@@ -82,29 +79,28 @@ export default function UserProfile() {
 
         try {
             const formData = new FormData();
-            formData.append("name", perfil.Name);
-            formData.append("email", perfil.Email);
-            formData.append("lastname", perfil.Lastname);
-            formData.append("cui", perfil.CUI);
-            formData.append("gender", perfil.Gender);
-            formData.append("address", perfil.Address);
-            formData.append("phone", perfil.Phone);
-            formData.append("birthdate", perfil.Birthdate);
+            formData.append("Name", perfil.Name);
+            formData.append("LastName", perfil.LastName);
+            formData.append("CUI", perfil.CUI);
+            formData.append("Gender", perfil.Gender);
+            formData.append("Address", perfil.Address);
+            formData.append("Phone", perfil.Phone);
+            formData.append("DateOfBirth", perfil.Birthdate);
 
             // Solo enviar password si se va a cambiar
             if (cambiarPassword && perfil.NewPassword) {
-                formData.append("password", perfil.NewPassword);
+                formData.append("Password", perfil.NewPassword);
             }
 
             if (perfil.Photo) {
-                formData.append("photo", perfil.Photo);
+                formData.append("Photo", perfil.Photo);
             }
 
             if (perfil.DpiPdf) {
-                formData.append("dpi_pdf", perfil.DpiPdf);
+                formData.append("DpiPdf", perfil.DpiPdf);
             }
 
-            const response = await fetch(`${url_fetch}/update_user/${user.id}`, {
+            const response = await fetch(`${url_fetch}/users/${user.id}/profile`, {
                 method: "PUT",
                 body: formData,
             });
@@ -117,7 +113,24 @@ export default function UserProfile() {
             }
 
             setMensaje({ text: "Perfil actualizado correctamente", type: "success" });
-            setCountdown(5); // Reinicia el contador
+
+            if (data) {
+                login({
+                    id: perfil.UserId,
+                    name: data.Name || perfil.Name,
+                    lastname: data.LastName || perfil.LastName,
+                    cui: data.CUI || perfil.CUI,
+                    gender: data.Gender || perfil.Gender,
+                    birthdate: data.DateOfBirth || perfil.Birthdate,
+                    phone: data.Phone || perfil.Phone,
+                    address: data.Address || perfil.Address,
+                    email: perfil.Email,
+                    photo: data.PhotoPath || perfil.PhotoPath,
+                    dpi_pdf: data.DpiPdfPath || perfil.DpiPdfPath,
+                    role: perfil.Rol
+                });
+            }
+
             setEditando(false);
             setCambiarPassword(false);
             setMostrarPassword(false);
@@ -125,7 +138,17 @@ export default function UserProfile() {
                 ...prev,
                 NewPassword: "",
                 ConfirmPassword: "",
+                // Actualiza rutas si el backend las retorna nuevas
+                PhotoPath: data.PhotoPath || prev.PhotoPath,
+                DpiPdfPath: data.DpiPdfPath || prev.DpiPdfPath,
+                Photo: undefined,
+                DpiPdf: undefined,
             }));
+
+            // Limpiar los inputs de archivo
+            if (photoInputRef.current) photoInputRef.current.value = "";
+            if (dpiPdfInputRef.current) dpiPdfInputRef.current.value = "";
+
         } catch (error) {
             setMensaje({ text: "Error al actualizar el perfil", type: "error" });
         }
@@ -181,9 +204,6 @@ export default function UserProfile() {
                             : "bg-red-50 text-red-700"
                             }`}>
                             {mensaje.text}
-                            {mensaje.type === "success" && (
-                                <div>Redireccionando en {countdown}...</div>
-                            )}
                         </div>
                     )}
 
@@ -212,7 +232,7 @@ export default function UserProfile() {
                                         <input
                                             type="text"
                                             name="LastName"
-                                            value={perfil.Lastname}
+                                            value={perfil.LastName}
                                             onChange={handleChange}
                                             disabled={!editando}
                                             className={`w-full px-4 py-2 rounded-lg border ${errores.LastName ? "border-red-500" : "border-gray-300"
@@ -302,6 +322,7 @@ export default function UserProfile() {
                                             accept="image/*"
                                             onChange={handleFileChange}
                                             disabled={!editando}
+                                            ref={photoInputRef}
                                             className={`w-full px-4 py-2 rounded-lg border ${errores.Photo ? "border-red-500" : "border-gray-300"
                                                 } ${!editando ? "bg-gray-50" : "bg-white"}`}
                                         />
@@ -316,6 +337,7 @@ export default function UserProfile() {
                                             accept="application/pdf"
                                             onChange={handleFileChange}
                                             disabled={!editando}
+                                            ref={dpiPdfInputRef}
                                             className={`w-full px-4 py-2 rounded-lg border ${errores.DpiPdf ? "border-red-500" : "border-gray-300"
                                                 } ${!editando ? "bg-gray-50" : "bg-white"}`}
                                         />
