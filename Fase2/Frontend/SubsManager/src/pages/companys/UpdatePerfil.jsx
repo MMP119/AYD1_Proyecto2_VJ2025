@@ -11,13 +11,16 @@ export default function CompanyProfile() {
     Address: "",
     Phone: "",
     LineOfBusiness: "",
+    InstallationPhotoPath: ""
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [photoPreview, setPhotoPreview] = useState(null);
+  const [photoFile, setPhotoFile] = useState(null);
 
-  // Fetch profile on mount
+  // Carga del perfil
   useEffect(() => {
     if (!user) return;
     fetch(`${url_fetch}/companies/${user.id}/profile`)
@@ -32,7 +35,11 @@ export default function CompanyProfile() {
           Address: data.Address || "",
           Phone: data.Phone || "",
           LineOfBusiness: data.LineOfBusiness || "",
+          InstallationPhotoPath: data.InstallationPhotoPath || ""
         });
+        if (data.InstallationPhotoPath) {
+          setPhotoPreview(`${url_fetch}/${data.InstallationPhotoPath}`);
+        }
       })
       .catch(err => setError(err.message))
       .finally(() => setLoading(false));
@@ -43,23 +50,49 @@ export default function CompanyProfile() {
     setFormData(prev => ({ ...prev, [name]: value }));
   };
 
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      setPhotoFile(file);
+      setPhotoPreview(URL.createObjectURL(file));
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSaving(true);
     setError("");
     setSuccess("");
     try {
-      const res = await fetch(`${url_fetch}/companies/${user.id}/profile`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData)
-      });
-      if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.detail || "Error al actualizar perfil");
+      let response;
+      if (photoFile) {
+        const data = new FormData();
+        data.append('CompanyName', formData.CompanyName);
+        data.append('NIT', formData.NIT);
+        data.append('Address', formData.Address);
+        data.append('Phone', formData.Phone);
+        data.append('LineOfBusiness', formData.LineOfBusiness);
+        data.append('file', photoFile);
+        response = await fetch(
+          `${url_fetch}/companies/${user.id}/profile`,
+          { method: 'PUT', body: data }
+        );
+      } else {
+        response = await fetch(
+          `${url_fetch}/companies/${user.id}/profile`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(formData)
+          }
+        );
       }
-      const data = await res.json();
-      setSuccess(data.message || "Perfil actualizado con éxito.");
+      if (!response.ok) {
+        const errData = await response.json();
+        throw new Error(errData.detail || 'Error al actualizar perfil');
+      }
+      const result = await response.json();
+      setSuccess(result.message || 'Perfil actualizado con éxito.');
     } catch (err) {
       setError(err.message);
     } finally {
@@ -81,6 +114,15 @@ export default function CompanyProfile() {
       {error && <p className="text-red-600 mb-4">{error}</p>}
       {success && <p className="text-green-600 mb-4">{success}</p>}
       <form onSubmit={handleSubmit} className="space-y-4 max-w-lg">
+        <div>
+          <label className="font-medium">Imagen de Instalaciones</label>
+          {photoPreview ? (
+            <img src={photoPreview} alt="Instalaciones" className="w-full h-40 object-cover rounded-md mb-2" />
+          ) : (
+            <div className="w-full h-40 bg-gray-100 flex items-center justify-center rounded-md mb-2 text-gray-400">Sin imagen</div>
+          )}
+          <input type="file" accept="image/*" onChange={handleFileChange} />
+        </div>
         <div className="flex flex-col">
           <label className="font-medium">Empresa</label>
           <input
@@ -88,7 +130,7 @@ export default function CompanyProfile() {
             name="CompanyName"
             value={formData.CompanyName}
             onChange={handleChange}
-            className="p-2 border border-gray-300 rounded"
+            className="p-2 border rounded"
             required
           />
         </div>
@@ -99,7 +141,7 @@ export default function CompanyProfile() {
             name="NIT"
             value={formData.NIT}
             onChange={handleChange}
-            className="p-2 border border-gray-300 rounded"
+            className="p-2 border rounded"
             required
           />
         </div>
@@ -110,7 +152,7 @@ export default function CompanyProfile() {
             name="Address"
             value={formData.Address}
             onChange={handleChange}
-            className="p-2 border border-gray-300 rounded"
+            className="p-2 border rounded"
             required
           />
         </div>
@@ -121,7 +163,7 @@ export default function CompanyProfile() {
             name="Phone"
             value={formData.Phone}
             onChange={handleChange}
-            className="p-2 border border-gray-300 rounded"
+            className="p-2 border rounded"
             required
           />
         </div>
@@ -132,7 +174,7 @@ export default function CompanyProfile() {
             name="LineOfBusiness"
             value={formData.LineOfBusiness}
             onChange={handleChange}
-            className="p-2 border border-gray-300 rounded"
+            className="p-2 border rounded"
             required
           />
         </div>
@@ -142,7 +184,7 @@ export default function CompanyProfile() {
             type="text"
             value={user?.email || ""}
             readOnly
-            className="p-2 border border-gray-200 bg-gray-100 rounded"
+            className="p-2 border bg-gray-100 rounded"
           />
         </div>
         <button
