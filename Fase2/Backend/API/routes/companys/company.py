@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Request, BackgroundTasks
+from fastapi import APIRouter, HTTPException, Request, BackgroundTasks, Form, UploadFile, File
 from pydantic import BaseModel
 from typing import List
 from datetime import datetime
@@ -49,30 +49,21 @@ class CompanyProfileResponse(BaseModel):
     InstallationPhotoPath: str | None
 
 
-class CompanyProfileUpdate(BaseModel):
-    CompanyName: Optional[str]
-    NIT: Optional[str]
-    Address: Optional[str]
-    Phone: Optional[str]
-    LineOfBusiness: Optional[str]
-    InstallationPhotoPath: Optional[str]
-
-
 class JobUpdate(BaseModel):
-    AreaId: Optional[int]
-    JobName: Optional[str]
-    Location: Optional[str]
-    Salary: Optional[float]
-    TypeOfContract: Optional[str]
-    WorkDay: Optional[str]
-    Mode: Optional[str]
-    Description: Optional[str]
-    MinimumEducation: Optional[str]
-    YearsOfExperience: Optional[int]
-    languages: Optional[str]
-    MinimunAge: Optional[int]
-    MaximunAge: Optional[int]
-    IsUrgent: Optional[bool]
+    AreaId: Optional[int] = None
+    JobName: Optional[str] = None
+    Location: Optional[str] = None
+    Salary: Optional[float] = None
+    TypeOfContract: Optional[str] = None
+    WorkDay: Optional[str] = None
+    Mode: Optional[str] = None
+    Description: Optional[str] = None
+    MinimumEducation: Optional[str] = None
+    YearsOfExperience: Optional[int] = None
+    languages: Optional[str] = None
+    MinimunAge: Optional[int] = None
+    MaximunAge: Optional[int] = None
+    IsUrgent: Optional[bool] = None
 
 
 class UserReportCreate(BaseModel):
@@ -100,6 +91,7 @@ async def list_received(request: Request, CompanyId: int):
                   s.StateName   AS ApplicationState,
                   u.Name,
                   u.LastName,
+                  u.UserId,
                   j.JobName,
                   ja.CVId
                 FROM JobApplication ja
@@ -252,7 +244,7 @@ async def create_job(request: Request, CompanyId: int, data: JobCreate):
                 "INSERT INTO Job"
                 " (CompanyId, AreaId, JobName, Location, Salary,"
                 " TypeOfContract, WorkDay, Mode, Description, IsUrgent)"
-                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
                 (CompanyId, data.Area, data.JobName, data.Location, data.Salary,
                  data.TypeOfContract, data.WorkDay, data.Mode, data.Description, data.IsUrgent)
             )
@@ -360,10 +352,20 @@ async def get_company_profile(request: Request, CompanyId: int):
 
 
 @router.put("/companies/{CompanyId}/profile", status_code=200, response_model=dict)
-async def update_company_profile(request: Request, CompanyId: int, data: CompanyProfileUpdate):
+async def update_company_profile(
+    request: Request,
+    CompanyId: int,
+    CompanyName: str = Form(None),
+    NIT: str = Form(None),
+    Address: str = Form(None),
+    Phone: str = Form(None),
+    LineOfBusiness: str = Form(None),
+    file: UploadFile = File(None),
+):
     """
     Permite actualizar todos los campos del perfil salvo el email.
-    Solo los que vengan en el JSON serán modificados.
+    Si se envía un archivo (file), lo guarda y actualiza InstallationPhotoPath.
+    Solo los campos presentes en el form se modifican.
     """
     pool, conn = await get_db_pool(request.app), None
     conn = await pool.acquire()
@@ -372,20 +374,46 @@ async def update_company_profile(request: Request, CompanyId: int, data: Company
             # Verificar existencia
             await cur.execute("SELECT 1 FROM Company WHERE CompanyId = %s", (CompanyId,))
             if not await cur.fetchone():
-                raise HTTPException(status_code=404, detail="Empresa no encontrada")
+                raise HTTPException(404, "Empresa no encontrada")
 
-            # Construir dinámicamente el UPDATE
             updates = []
             params = []
-            for field in ["CompanyName","NIT","Address","Phone","LineOfBusiness","InstallationPhotoPath"]:
-                value = getattr(data, field)
+
+            # Campos de texto
+            for field_name, value in [
+                ("CompanyName", CompanyName),
+                ("NIT", NIT),
+                ("Address", Address),
+                ("Phone", Phone),
+                ("LineOfBusiness", LineOfBusiness),
+            ]:
                 if value is not None:
-                    updates.append(f"{field} = %s")
+                    updates.append(f"{field_name} = %s")
                     params.append(value)
+
+            # Si enviaron un archivo, lo guardamos
+            if file:
+                # asegurarse de que la carpeta exista
+                upload_dir = os.path.join(os.getcwd(), "Data", "CompanyImages")
+                os.makedirs(upload_dir, exist_ok=True)
+                # nombre único
+                timestamp = int(datetime.utcnow().timestamp())
+                ext = os.path.splitext(file.filename)[1]
+                filename = f"company_{CompanyId}_{timestamp}{ext}"
+                file_path = os.path.join(upload_dir, filename)
+                # escribir
+                with open(file_path, "wb") as f:
+                    content = await file.read()
+                    f.write(content)
+                # path relativo a /Data
+                rel_path = os.path.relpath(file_path, os.getcwd())
+                updates.append("InstallationPhotoPath = %s")
+                params.append(rel_path)
 
             if not updates:
                 return {"CompanyId": CompanyId, "message": "No hay cambios que aplicar."}
 
+            # Ejecutar UPDATE dinámico
             params.append(CompanyId)
             sql = f"UPDATE Company SET {', '.join(updates)} WHERE CompanyId = %s"
             await cur.execute(sql, tuple(params))
@@ -414,7 +442,7 @@ async def update_job(request: Request, CompanyId: int, JobId: int, data: JobUpda
             job = await cur.fetchone()
             if not job or job["CompanyId"] != CompanyId:
                 raise HTTPException(404, "Oferta no encontrada o no autorizada")
-            if job["EditedCount"] != "No":
+            if job["IsModified"] != "No":
                 raise HTTPException(400, "Esta oferta ya fue modificada una vez")
 
             # Construir UPDATE dinámico para Job
@@ -627,5 +655,76 @@ async def report_user(
             "ReportDate": datetime.utcnow().isoformat(),
             "Status": "pending"
         }
+    finally:
+        await pool.release(conn)
+
+
+@router.get("/companies/{CompanyId}/jobs", response_model=List[dict])
+async def list_company_jobs(request: Request, CompanyId: int):
+    """
+    Lista todas las ofertas activas de una empresa, con detalle completo:
+      - JobId, CompanyId, AreaId, AreaName
+      - JobName, Location, Salary, TypeOfContract, WorkDay, Mode, Description
+      - IsUrgent, IsModified ('Yes'/'No'), PublicationDate, State
+      - Requirements: MinimumEducation, YearsOfExperience, languages, MinimunAge, MaximunAge
+    """
+    pool, conn = await get_db_pool(request.app), None
+    conn = await pool.acquire()
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute("""
+                SELECT
+                  j.JobId,
+                  j.CompanyId,
+                  j.AreaId,
+                  a.AreaName,
+                  j.JobName,
+                  j.Location,
+                  j.Salary,
+                  j.TypeOfContract,
+                  j.WorkDay,
+                  j.Mode,
+                  j.Description,
+                  j.IsUrgent,
+                  j.IsModified,
+                  j.PublicationDate,
+                  j.State,
+                  pr.MinimumEducation,
+                  pr.YearsOfExperience,
+                  pr.languages,
+                  pr.MinimunAge,
+                  pr.MaximunAge
+                FROM Job j
+                JOIN Area a ON j.AreaId = a.AreaId
+                JOIN PositionRequirement pr ON j.JobId = pr.JobId
+                WHERE j.CompanyId = %s
+                  AND j.State = 'active'
+                ORDER BY j.PublicationDate DESC
+            """, (CompanyId,))
+            jobs = await cur.fetchall()
+            return jobs
+    finally:
+        await pool.release(conn)
+
+
+
+#endpoint para verificar si un usuario ya ha sido reportado por la empresa
+@router.get("/companies/{CompanyId}/users/{UserId}/report-exists", response_model=bool)
+async def check_user_reported(request: Request, CompanyId: int, UserId: int):
+    """
+    Verifica si un usuario ya ha sido reportado por la empresa.
+    Retorna True si existe un reporte, False en caso contrario.
+    """
+    pool, conn = await get_db_pool(request.app), None
+    conn = await pool.acquire()
+    try:
+        async with conn.cursor() as cur:
+            await cur.execute("""
+                SELECT 1
+                  FROM UserReport
+                 WHERE CompanyId = %s
+                   AND UserId = %s
+            """, (CompanyId, UserId))
+            return await cur.fetchone() is not None
     finally:
         await pool.release(conn)

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Body, Query
 from pydantic import BaseModel
 from typing import List
 from database import get_db_pool
@@ -354,5 +354,96 @@ async def process_company_report(report_id: int, request: Request, action: Dict)
             await cur.execute("SELECT * FROM CompanyReport WHERE ReportId = %s", (report_id,))
             updated = await cur.fetchone()
             return updated
+    finally:
+        pool.release(conn)
+
+
+@router.put("/users/{user_id}", response_model=dict)
+async def update_user_profile(user_id: int, request: Request, user_data: dict = Body(...)):
+    """
+    Permite editar los datos del usuario, excepto correo y archivos.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Verificar si el usuario existe
+            await cur.execute("SELECT * FROM User WHERE UserId = %s", (user_id,))
+            existing = await cur.fetchone()
+            if not existing:
+                raise HTTPException(status_code=404, detail="Usuario no encontrado")
+
+            # Actualizar los campos permitidos
+            update_query = """
+                UPDATE User SET
+                    Name = %s,
+                    LastName = %s,
+                    CUI = %s,
+                    Gender = %s,
+                    Address = %s,
+                    Phone = %s,
+                    DateOfBirth = %s
+                WHERE UserId = %s
+            """
+            await cur.execute(update_query, (
+                user_data.get("Name", existing["Name"]),
+                user_data.get("LastName", existing["LastName"]),
+                user_data.get("CUI", existing["CUI"]),
+                user_data.get("Gender", existing["Gender"]),
+                user_data.get("Address", existing["Address"]),
+                user_data.get("Phone", existing["Phone"]),
+                user_data.get("DateOfBirth", existing["DateOfBirth"]),
+                user_id
+            ))
+            await conn.commit()
+
+            # Retornar datos actualizados
+            await cur.execute("SELECT * FROM User WHERE UserId = %s", (user_id,))
+            updated = await cur.fetchone()
+            return updated
+    finally:
+        pool.release(conn)
+
+
+class CompanyRatingSummary(BaseModel):
+    CompanyId: int
+    CompanyName: str
+    AverageRating: float
+    RatingsCount: int
+    Comments: List[str]
+
+@router.get("/companies/{company_id}/ratings", response_model=CompanyRatingSummary)
+async def get_company_ratings(company_id: int, request: Request):
+    """
+    Devuelve el promedio de calificación, cantidad de valoraciones y lista de comentarios para una empresa.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Obtener promedio y cantidad
+            await cur.execute("""
+                SELECT 
+                    c.CompanyId,
+                    c.CompanyName,
+                    AVG(r.Rating) AS AverageRating,
+                    COUNT(r.RatingId) AS RatingsCount
+                FROM Company c
+                LEFT JOIN CompanyRating r ON c.CompanyId = r.CompanyId
+                WHERE c.CompanyId = %s
+                GROUP BY c.CompanyId
+            """, (company_id,))
+            summary = await cur.fetchone()
+            if not summary:
+                raise HTTPException(status_code=404, detail="Empresa no encontrada")
+
+            # Obtener comentarios
+            await cur.execute("""
+                SELECT Comment FROM CompanyRating
+                WHERE CompanyId = %s AND Comment IS NOT NULL AND Comment != ''
+            """, (company_id,))
+            comments = [row["Comment"] for row in await cur.fetchall()]
+
+            summary["AverageRating"] = float(summary["AverageRating"]) if summary["AverageRating"] is not None else 0.0
+            summary["Comments"] = comments
+            return summary
     finally:
         pool.release(conn)

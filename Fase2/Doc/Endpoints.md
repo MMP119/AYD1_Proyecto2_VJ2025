@@ -310,6 +310,8 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
 ```json
 [
   {
+  "AreaId":1,
+  "AreaName":"desarrollo",
   "JobId": 101,
   "JobName": "Analista IT",
   "CompanyName": "MiConsultora",
@@ -418,7 +420,7 @@ El request que se envía debe ser el estado true o false, esto depende si desde 
 }
 ```
 
-## FASE 2 USUARIOS
+## -------------FASE 2 USUARIOS--------------
 
 ### 7. GET `/jobs/{JobId}/print-pdf`
 
@@ -622,7 +624,7 @@ CompanyId: int
   "languages": "Inglés",
   "MinimunAge": 24,
   "MaximunAge": 40
-  "IsUrgent":True/Fase,
+  "IsUrgent":"Yes"/"No",
 }
 ```
 
@@ -664,6 +666,8 @@ CompanyId: int
 ]
 ```
 
+## --------------FASE 2---------------------
+
 ### 6. GET `/companies/{CompanyId}/profile`
 
 **Descripción**: Obtener el perfil de una empresa
@@ -678,14 +682,15 @@ CompanyId: int
 **Response 200**
 ```json
 {
-  "CompanyId": 5,
+  "CompanyId": 1,
   "CompanyName": "TechSolutions",
   "NIT": "1234567-8",
   "Address": "Zona 10, Guatemala",
-  "Phone": "41123456",
-  "LineOfBusiness": "Desarrollo de Software",
+  "Phone": "41234567",
+  "LineOfBusiness": "Software",
   "Email": "contacto@techsol.com",
-  "InstallationPhotoPath": "/data/inst_5.jpg"
+  "IsEmailVerified": "Yes",
+  "InstallationPhotoPath": null
 }
 ```
 
@@ -695,11 +700,8 @@ CompanyId: int
 
 ```json
 {
-  "CompanyName": "Tech Solutions S.A.",
   "Address": "Zona 9, Guatemala",
-  "Phone": "41234567",
-  "LineOfBusiness": "Consultoría TI",
-  "InstallationPhotoPath": "/data/inst_5_new.jpg"
+  "Phone": "41230000"
 }
 ```
 
@@ -718,32 +720,8 @@ CompanyId: int
 
 ```json
 {
-  "CompanyId": 1,
-  "JobId": 1
-}
-```
-
-**Response 200**
-```json
-{
-  "JobName": "Desarrollador Senior Go",
-  "Salary": 8000.00,
-  "Description": "Liderar equipo backend.",
-  "languages": "Inglés, Español",
-  "IsUrgent": "Yes"
-}
-
-```
-
-
-### 9. POST `/companies/{CompanyId}/jobs/{JobId}/finalize`
-**Descripción**:Finaliza el proceso de selección para un puesto
-*Request JSON*
-
-```json
-{
-  "CompanyId": 1,
-  "JobId": 1
+  "Salary": 7500.00,
+  "IsUrgent": "No"
 }
 ```
 
@@ -751,7 +729,21 @@ CompanyId: int
 ```json
 {
   "JobId": 1,
-  "message": "Proceso finalizado y notificaciones enviadas."
+  "message": "Oferta actualizada correctamente."
+}
+
+```
+
+
+### 9. POST `/companies/{CompanyId}/jobs/{JobId}/finalize`
+**Descripción**:Finaliza el proceso de selección para un puesto
+
+
+**Response 200**
+```json
+{
+  "JobId": 1,
+  "message": "Proceso finalizado y notificaciones encoladas."
 }
 ```
 
@@ -762,17 +754,66 @@ CompanyId: int
 
 ```json
 {
-  "CompanyId": 1,
-  "ApplicationJobId": 1
+  "category": "conducta inapropiada",
+  "reason": "Se portó mal en entrevista."
 }
 ```
 
 **Response 200**
 ```json
 {
-  "category": "ética",
-  "reason": "No mostró profesionalismo durante la entrevista."
+  "ReportId": 1,
+  "CompanyId": 1,
+  "UserId": 1,
+  "Category": "conducta inapropiada",
+  "Reason": "Se portó mal en entrevista.",
+  "ReportDate": "2025-06-23T<timestamp>",
+  "Status": "pending"
 }
 ```
+
+### 11. GET `/companies/{CompanyId}/jobs`
+**Descripción**: Obtiene todas las ofertas de trabajo que ha hecho la empresa.
+
+**Response 200**
+```json
+[
+  {
+    "JobId": 5,
+    "CompanyId": 3,
+    "AreaId": 2,
+    "AreaName": "ConsultorÃ\u00ada IT",
+    "JobName": "Prueba2",
+    "Location": "guate",
+    "Salary": "1.00",
+    "TypeOfContract": "indefinite",
+    "WorkDay": "half-time",
+    "Mode": "in person",
+    "Description": "1",
+    "IsUrgent": "No",
+    "IsModified": "Yes",
+    "PublicationDate": "2025-06-24T10:36:33",
+    "State": "active",
+    "MinimumEducation": "Universidad",
+    "YearsOfExperience": 0,
+    "languages": "Inglés",
+    "MinimunAge": 1,
+    "MaximunAge": 20
+  },
+  ...
+]
+```
+
+### 12. GET `/companies/{CompanyId}/users/{UserId}/report-exists`
+**Descripción**: Verifica si un usuario ya ha sido reportado.
+
+**Response 200**
+```json
+
+{
+  true/false
+}
+```
+
 
 ---

@@ -6,6 +6,7 @@ import Register from "../pages/Auth/Register";
 import PasswordRecovery from "../pages/Auth/PasswordRecovery";
 import ResetPassword from "../pages/Auth/ResetPassword";
 
+import UserProfile from "../pages/user/UserProfile";
 import UserManagement from "../pages/admin/UserManagement";
 import AdminDashboard from "../pages/admin/Dashboard";
 import UserDashboard from "../pages/user/Dashboard";
@@ -23,140 +24,169 @@ import CompanyApplicationsManagement from "../pages/companys/AplicationsManagmen
 import CompanyAttendApplication from "../pages/companys/AttendApplication";
 import CompanyPostJob from "../pages/companys/PostJob";
 import CompanyJobHistory from "../pages/companys/JobHistory";
+import CompanyProfile from "../pages/companys/UpdatePerfil";
+import ManageJobs from "../pages/companys/ModifyJobs";
 
 export default function AppRoutes() {
-  return (
-    <Routes>
-      <Route path="/" element={<Login />} />
-      <Route path="/register" element={<Register />} />
-      <Route path="/password-recovery" element={<PasswordRecovery />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
+    return (
+        <Routes>
+            <Route path="/" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/password-recovery" element={<PasswordRecovery />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
 
-      {/* ----------------------------------------------- Admin Routes */}
+            {/* ----------------------------------------------- Admin Routes */}
 
-      <Route
-        path="/admin/dashboard"
-        element={
-          <ProtectedRoute role="admin">
-            <AdminDashboard />
-          </ProtectedRoute>
-        }
-      />
+            <Route
+                path="/admin/dashboard"
+                element={
+                    <ProtectedRoute role="admin">
+                        <AdminDashboard />
+                    </ProtectedRoute>
+                }
+            />
 
-      <Route
-        path="/admin/companies/pending"
-        element={
-          <ProtectedRoute role="admin">
-            <CompanyApproval />
-          </ProtectedRoute>
-        }
-      />
+            <Route
+                path="/admin/companies/pending"
+                element={
+                    <ProtectedRoute role="admin">
+                        <CompanyApproval />
+                    </ProtectedRoute>
+                }
+            />
 
-      <Route
-        path="/admin/companies/approved"
-        element={
-          <ProtectedRoute role="admin">
-            <ApprovedCompanies />
-          </ProtectedRoute>
-        }
-      />
+            <Route
+                path="/admin/companies/approved"
+                element={
+                    <ProtectedRoute role="admin">
+                        <ApprovedCompanies />
+                    </ProtectedRoute>
+                }
+            />
 
-        <Route
-        path="/admin/user-management"
-        element={
-          <ProtectedRoute role="admin">
-            <UserManagement />
-          </ProtectedRoute>
-        }
-      />
+            <Route
+                path="/admin/user-management"
+                element={
+                    <ProtectedRoute role="admin">
+                        <UserManagement />
+                    </ProtectedRoute>
+                }
+            />
 
-      <Route
-        path="/admin/reports"
-        element={
-          <ProtectedRoute role="admin">
-            <AdminReports />
-          </ProtectedRoute>
-        }
-      />
+            <Route
+                path="/admin/reports"
+                element={
+                    <ProtectedRoute role="admin">
+                        <AdminReports />
+                    </ProtectedRoute>
+                }
+            />
 
-        {/* ----------------------------------------------- User Routes */}
+            {/* ----------------------------------------------- User Routes */}
 
-      <Route
-        path="/user/dashboard"
-        element={
-          <ProtectedRoute role="user">
-            <UserDashboard />
-          </ProtectedRoute>
-        }
-      />
+            <Route
+                path="/user/dashboard"
+                element={
+                    <ProtectedRoute role="user">
+                        <UserDashboard />
+                    </ProtectedRoute>
+                }
+            />
 
-        <Route
-        path="/user/job-offers"
-        element={
-          <ProtectedRoute role="user">
-            <UserJobOffers/>
-          </ProtectedRoute>
-        }
-      />
+            <Route
+                path="/user/job-offers"
+                element={
+                    <ProtectedRoute role="user">
+                        <UserJobOffers />
+                    </ProtectedRoute>
+                }
+            />
 
-      <Route
-        path="/user/job-applications"
-        element={
-          <ProtectedRoute role="user">
-            <UserJobApplications/>
-          </ProtectedRoute>
-        }
-      />
+            <Route
+                path="/user/job-applications"
+                element={
+                    <ProtectedRoute role="user">
+                        <UserJobApplications />
+                    </ProtectedRoute>
+                }
+            />
+
+            <Route
+                path="/user/profile"
+                element={
+                    <ProtectedRoute role="user">
+                        <UserProfile />
+                    </ProtectedRoute>
+                }
+            />
 
 
-      {/* ----------------------------------------------- Company Routes */}
-      <Route
-        path="/company/dashboard"
-        element={
-          <ProtectedRoute role="company">
-            <CompanyDashboard/>
-          </ProtectedRoute>
-        }
-      />
+            {/* ----------------------------------------------- Company Routes */}
+            <Route
+                path="/company/dashboard"
+                element={
+                    <ProtectedRoute role="company">
+                        <CompanyDashboard />
+                    </ProtectedRoute>
+                }
+            />
 
-      {/* Add more company routes as needed */}
-      <Route
-        path="/company/applicationsmanagment"
-        element={
-          <ProtectedRoute role="company">
-            <CompanyApplicationsManagement/>
-          </ProtectedRoute>
-        }
-      />
+            {/* Add more company routes as needed */}
+            <Route
+                path="/company/applicationsmanagment"
+                element={
+                    <ProtectedRoute role="company">
+                        <CompanyApplicationsManagement />
+                    </ProtectedRoute>
+                }
+            />
 
-      <Route
-        path="/company/attendapplication"
-        element={
-          <ProtectedRoute role="company">
-            <CompanyAttendApplication/>
-          </ProtectedRoute>
-        }
-      />
+            <Route
+                path="/company/attendapplication"
+                element={
+                    <ProtectedRoute role="company">
+                        <CompanyAttendApplication />
+                    </ProtectedRoute>
+                }
+            />
 
-      <Route
-        path="/company/joboffers"
-        element={
-          <ProtectedRoute role="company">
-            <CompanyPostJob/>
-          </ProtectedRoute>
-        }
-      />
+            <Route
+                path="/company/joboffers"
+                element={
+                    <ProtectedRoute role="company">
+                        <CompanyPostJob />
+                    </ProtectedRoute>
+                }
+            />
 
-      <Route
-        path="/company/jobhistory"  
-        element={
-          <ProtectedRoute role="company">
-            <CompanyJobHistory />
-          </ProtectedRoute>
-        }
-      />
+            <Route
+                path="/company/jobhistory"
+                element={
+                    <ProtectedRoute role="company">
+                        <CompanyJobHistory />
+                    </ProtectedRoute>
+                }
+            />
 
-      
-    </Routes>
-  );
+            <Route
+                path="/company/profile"
+                element={
+                    <ProtectedRoute role="company">
+                        <CompanyProfile />
+                    </ProtectedRoute>
+                }
+            />
+
+            <Route
+                path="/company/managejobs"
+                element={
+                    <ProtectedRoute role="company">
+                        <ManageJobs />
+                    </ProtectedRoute>
+                }
+            />
+
+
+        </Routes>
+    );
 }

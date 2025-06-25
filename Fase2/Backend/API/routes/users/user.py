@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Request, UploadFile, File
+from fastapi import APIRouter, HTTPException, Request, UploadFile, File, Body, Form
 from pydantic import BaseModel
 from typing import List, Optional
 from datetime import datetime
@@ -9,6 +9,11 @@ from fastapi.responses import FileResponse, StreamingResponse
 from io import BytesIO
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
+import re
+import bcrypt
+from fastapi.staticfiles import StaticFiles
+import base64
+import secrets
 
 
 router = APIRouter()
@@ -17,8 +22,6 @@ async def get_conn(request: Request):
     pool = await get_db_pool(request.app)
     conn = await pool.acquire()
     return pool, conn
-
-router = APIRouter()
 
 async def get_conn(request: Request):
     pool = await get_db_pool(request.app)
@@ -45,7 +48,7 @@ async def list_jobs(request: Request):
             await cur.execute("""
                 SELECT j.JobId, j.CompanyId, j.AreaId, a.AreaName, j.JobName,
                     j.Location, j.Salary, j.TypeOfContract, j.WorkDay,
-                    j.Mode, j.Description, j.PublicationDate, j.State,
+                    j.Mode, j.Description, j.PublicationDate, j.State, j.IsUrgent,
                     c.CompanyName
                 FROM Job j
                 JOIN Company c ON j.CompanyId = c.CompanyId
@@ -77,7 +80,7 @@ async def upload_cv(request: Request, UserId: int, file: UploadFile = File(...))
         raise HTTPException(400, "Solo se permiten archivos PDF.")
 
     # Crear carpeta Data si no existe
-    data_dir = os.path.join(os.getcwd(), "Data")
+    data_dir = os.path.join(os.getcwd(), "Data/UsersCVs")
     os.makedirs(data_dir, exist_ok=True)
 
     # Guardar archivo con nombre único
@@ -412,7 +415,6 @@ async def get_company_ratings(request: Request, CompanyId: int):
 
 
 
-
 # Modelo para reporte de empresa
 class CompanyReportCreate(BaseModel):
     category: str
@@ -466,3 +468,115 @@ async def report_company(request: Request, UserId: int, ApplicationJobId: int, d
     finally:
         pool.release(conn)
 
+
+@router.put("/users/{user_id}/profile", response_model=dict)
+async def update_user_profile(
+    request: Request,
+    user_id: int,
+    Name: str = Form(None),
+    LastName: str = Form(None),
+    CUI: str = Form(None),
+    Gender: str = Form(None),
+    Address: str = Form(None),
+    Phone: str = Form(None),
+    DateOfBirth: str = Form(None),
+    Password: str = Form(None),
+    Photo: UploadFile = File(None),
+    DpiPdf: UploadFile = File(None)
+):
+    """
+    Modifica la información del usuario, incluyendo archivos (foto y PDF).
+    No permite modificar el correo.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Obtener datos actuales
+            await cur.execute("SELECT * FROM User WHERE UserId = %s", (user_id,))
+            existing = await cur.fetchone()
+            if not existing:
+                raise HTTPException(status_code=404, detail="Usuario no encontrado")
+
+            fields = []
+            values = []
+
+            # Campos de texto
+            if Name is not None:
+                fields.append("Name = %s")
+                values.append(Name)
+            if LastName is not None:
+                fields.append("LastName = %s")
+                values.append(LastName)
+            if CUI is not None:
+                fields.append("CUI = %s")
+                values.append(CUI)
+            if Gender is not None:
+                fields.append("Gender = %s")
+                values.append(Gender)
+            if Address is not None:
+                fields.append("Address = %s")
+                values.append(Address)
+            if Phone is not None:
+                fields.append("Phone = %s")
+                values.append(Phone)
+            if DateOfBirth is not None:
+                fields.append("DateOfBirth = %s")
+                values.append(DateOfBirth)
+
+            # Contraseña
+            if Password:
+                if (len(Password) < 8 or
+                    not re.search(r'[a-z]', Password) or
+                    not re.search(r'[A-Z]', Password) or
+                    not re.search(r'[0-9]', Password)):
+                    raise HTTPException(
+                        status_code=400,
+                        detail="La contraseña debe tener al menos 8 caracteres, una minúscula, una mayúscula y un número."
+                    )
+                password_hash = bcrypt.hashpw(Password.encode('utf-8'), bcrypt.gensalt())
+                fields.append("PasswordHash = %s")
+                values.append(password_hash)
+
+            # Foto
+            if Photo is not None and Photo.filename:
+                imgs_dir = "Data/UserPhotos"
+                os.makedirs(imgs_dir, exist_ok=True)
+                photo_filename = f"{existing['CUI']}_{secrets.token_hex(4)}.jpg"
+                photo_path = os.path.join(imgs_dir, photo_filename)
+                with open(photo_path, "wb") as f:
+                    content = await Photo.read()
+                    f.write(content)
+                rel_photo_path = os.path.relpath(photo_path, os.getcwd())
+                fields.append("PhotoPath = %s")
+                values.append(rel_photo_path)
+
+            # PDF DPI
+            if DpiPdf is not None and DpiPdf.filename:
+                pdfs_dir = "Data/UserDpiPdfs"
+                os.makedirs(pdfs_dir, exist_ok=True)
+                pdf_filename = f"{existing['CUI']}_{secrets.token_hex(4)}.pdf"
+                pdf_path = os.path.join(pdfs_dir, pdf_filename)
+                with open(pdf_path, "wb") as f:
+                    content = await DpiPdf.read()
+                    f.write(content)
+                rel_pdf_path = os.path.relpath(pdf_path, os.getcwd())
+                fields.append("DpiPdfPath = %s")
+                values.append(rel_pdf_path)
+
+            if not fields:
+                raise HTTPException(status_code=400, detail="No se enviaron datos para actualizar.")
+
+            values.append(user_id)
+            update_query = f"UPDATE User SET {', '.join(fields)} WHERE UserId = %s"
+            await cur.execute(update_query, values)
+            await conn.commit()
+
+            # Retornar datos actualizados (sin la contraseña)
+            await cur.execute("""
+                SELECT UserId, Name, LastName, CUI, Gender, Address, Phone, DateOfBirth, Email, Active, RegistrationDate, PhotoPath, DpiPdfPath
+                FROM User WHERE UserId = %s
+            """, (user_id,))
+            updated = await cur.fetchone()
+            return updated
+    finally:
+        pool.release(conn)

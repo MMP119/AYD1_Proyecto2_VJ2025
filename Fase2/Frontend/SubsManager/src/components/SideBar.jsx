@@ -19,14 +19,17 @@ export default function Sidebar() {
         { path: "/user/dashboard", label: "Dashboard" },
         { path: "/user/job-offers", label: "Ofertas de trabajo" },
         { path: "/user/job-applications", label: "Mis Postulaciones" },
+        { path: "/user/profile", label: "Perfil" },
     ] 
   }else if (user?.role === "company") {
     links = [
         {path: "/company/dashboard", label: "Dashboard" },
         {path: "/company/applicationsmanagment", label: "Gestion de aplicaciones" },
         {path: "/company/attendapplication", label: "Atender Aplicacion" },
-        {path: "/company/joboffers", label: "Ofertas de Trabajo" },
-        {path: "/company/jobhistory", label: "Historial" },
+        {path: "/company/joboffers", label: "Crear Ofertas de Trabajo" },
+        {path: "/company/jobhistory", label: "Historial Ofertas de Trabajo" },
+        {path: "/company/profile", label: "Perfil" },
+        {path: "/company/managejobs", label: "Modificar Ofertas" },
         //acá sigue añadiendo más rutas y labels que son los que se muestran en la barra lateral
     ] 
   }

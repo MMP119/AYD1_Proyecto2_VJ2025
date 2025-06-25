@@ -7,6 +7,12 @@ from routes.admin.admin import router as admin_router
 from routes.users.user import router as user_router
 from routes.companys.company import router as company_router
 from contextlib import asynccontextmanager
+from fastapi.staticfiles import StaticFiles
+import os
+
+data_dir = os.path.join(os.getcwd(), "Data")
+os.makedirs(data_dir, exist_ok=True)
+
 
 # Configurar logging
 logging.basicConfig(level=logging.INFO)
@@ -28,6 +34,7 @@ async def lifespan(app: FastAPI):
         logger.info("Conexión a la base de datos cerrada")
 
 app = FastAPI(lifespan=lifespan)
+app.mount("/Data", StaticFiles(directory=data_dir), name="Data")
 
 # Configuración de CORS
 app.add_middleware(

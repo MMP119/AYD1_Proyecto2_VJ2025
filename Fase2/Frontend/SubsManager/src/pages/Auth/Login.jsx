@@ -12,12 +12,39 @@ export default function Login() {
     const [adminFile, setAdminFile] = useState(null);
     const [adminFileError, setAdminFileError] = useState("");
     const [adminData, setAdminData] = useState(null); // Guarda datos del admin para navegar luego
+
+    // Estados para verificación de email
+    const [showVerifyModal, setShowVerifyModal] = useState(false);
+    const [verifyCode, setVerifyCode] = useState("");
+    const [verifyError, setVerifyError] = useState("");
+    const [pendingUserId, setPendingUserId] = useState(null);
+    const [pendingRole, setPendingRole] = useState(null);
+
     const navigate = useNavigate();
     const { login } = useAuth();
 
     const handleChange = (e) => {
         setForm({ ...form, [e.target.name]: e.target.value });
         setError(""); // Limpiar error al escribir
+    };
+
+    // Función auxiliar para login de usuario
+    const handleUserLogin = (data) => {
+        login({
+            id: data.Id,
+            name: data.Name,
+            lastname: data.LastName,
+            cui: data.CUI,
+            gender: data.Gender,
+            address: data.Address,
+            phone: data.Phone,
+            birthdate: data.DateOfBirth,
+            email: data.Email,
+            photo: data.PhotoPath,
+            dpi_pdf: data.DpiPdfPath,
+            role: data.entidad
+        });
+        navigate("/user/dashboard");
     };
 
     const handleSubmit = async (e) => {
@@ -48,11 +75,22 @@ export default function Login() {
                 // Actualiza el contexto de autenticación
                 login({ id: data.Id, role: data.entidad, email: data.Email, username: data.Name });
 
+                // Verifica si el email está validado
+                if (data.IsEmailVerified === "No") {
+                    setPendingUserId(data.Id);
+                    setPendingRole(data.entidad);
+                    setShowVerifyModal(true);
+                    setLoading(false);
+                    return;
+                }
+
                 if (data.entidad === "admin") {
                     setShowAdminModal(true);
                     setAdminData(data);
+
                 } else if (data.entidad === "user") {
-                    navigate("/user/dashboard");
+                    handleUserLogin(data);
+
                 } else if (data.entidad === "company") {
                     navigate("/company/dashboard");
                 }
@@ -98,6 +136,49 @@ export default function Login() {
             }
         } catch (err) {
             setAdminFileError("Error al validar el archivo.");
+        }
+    };
+
+    // Validación de email (modal)
+    const handleVerifyEmail = async (e) => {
+        e.preventDefault();
+        setVerifyError("");
+        try {
+            const formData = new FormData();
+            formData.append("Token", verifyCode);
+            formData.append("UserId", pendingUserId);
+
+            const res = await fetch(`${url_fetch}/validate-email`, {
+                method: "POST",
+                body: formData,
+            });
+            const data = await res.json();
+            if (res.ok && data.status === "success") {
+                // Vuelve a hacer login para obtener los datos completos y guardarlos en el contexto
+                const loginRes = await fetch(`${url_fetch}/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        Email: form.email,
+                        Password: form.password
+                    })
+                });
+                if (loginRes.ok) {
+                    const loginData = await loginRes.json();
+                    if (pendingRole === "user") {
+                        handleUserLogin(loginData);
+                    } else if (pendingRole === "company") {
+                        navigate("/company/dashboard");
+                    }
+                } else {
+                    setVerifyError("No se pudo iniciar sesión automáticamente. Inicia sesión manualmente.");
+                }
+                // No es necesario cerrar el modal manualmente, el cambio de ruta lo hará
+            } else {
+                setVerifyError(data.detail || "Código incorrecto.");
+            }
+        } catch (err) {
+            setVerifyError("Error al validar el código.");
         }
     };
 
@@ -194,6 +275,44 @@ export default function Login() {
                                     className="px-4 py-2 rounded bg-green-600 text-white hover:bg-green-700"
                                 >
                                     Validar y acceder
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Modal para verificación de email */}
+            {showVerifyModal && (
+                <div className="fixed inset-0 flex items-center justify-center bg-gray-200 bg-opacity-200 z-50">
+                    <div className="bg-white rounded-lg shadow-lg p-8 max-w-sm w-full">
+                        <h3 className="text-xl font-bold mb-4 text-center">Verifica tu correo electrónico</h3>
+                        <form onSubmit={handleVerifyEmail}>
+                            <label className="block mb-2 font-semibold text-gray-700">
+                                Ingresa el código enviado a tu correo:
+                            </label>
+                            <input
+                                type="text"
+                                value={verifyCode}
+                                onChange={e => setVerifyCode(e.target.value)}
+                                className="mb-3 border rounded px-2 py-1 w-full"
+                            />
+                            {verifyError && (
+                                <div className="mb-2 text-red-600 text-sm">{verifyError}</div>
+                            )}
+                            <div className="flex justify-end gap-2 mt-4">
+                                <button
+                                    type="button"
+                                    className="px-4 py-2 rounded bg-gray-200 text-gray-800 hover:bg-gray-300"
+                                    onClick={() => setShowVerifyModal(false)}
+                                >
+                                    Cancelar
+                                </button>
+                                <button
+                                    type="submit"
+                                    className="px-4 py-2 rounded bg-green-600 text-white hover:bg-green-700"
+                                >
+                                    Validar
                                 </button>
                             </div>
                         </form>
