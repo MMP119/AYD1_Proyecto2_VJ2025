@@ -16,6 +16,9 @@ export default function Register() {
         Email: "",
         Password: ""
     });
+    const [userPhoto, setUserPhoto] = useState(null);
+    const [userDpiPdf, setUserDpiPdf] = useState(null);
+
     const [companyForm, setCompanyForm] = useState({
         CompanyName: "",
         NIT: "",
@@ -35,6 +38,11 @@ export default function Register() {
         setError("");
     };
 
+    const handleUserFileChange = e => {
+        if (e.target.name === "Photo") setUserPhoto(e.target.files[0]);
+        if (e.target.name === "DpiPdf") setUserDpiPdf(e.target.files[0]);
+    };
+
     const handleCompanyChange = e => {
         setCompanyForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
         setError("");
@@ -42,7 +50,7 @@ export default function Register() {
 
     const validateFields = obj => Object.values(obj).every(v => typeof v === 'string' ? v.trim() !== "" : !!v);
 
-    const validateCompanyPassword = (password) => {
+    const validatePassword = (password) => {
         return (
             password.length >= 8 &&
             /[a-z]/.test(password) &&
@@ -54,16 +62,24 @@ export default function Register() {
     const handleUserRegister = async e => {
         e.preventDefault();
         setError("");
-        if (!validateFields(userForm)) {
-            setError("Todos los campos son obligatorios");
+        if (!validateFields(userForm) || !userPhoto || !userDpiPdf) {
+            setError("Todos los campos y archivos son obligatorios.");
+            return;
+        }
+        if (!validatePassword(userForm.Password)) {
+            setError("La contraseña debe tener al menos 8 caracteres, una minúscula, una mayúscula y un número.");
             return;
         }
         setLoading(true);
         try {
+            const formData = new FormData();
+            Object.entries(userForm).forEach(([key, value]) => formData.append(key, value));
+            formData.append("Photo", userPhoto);
+            formData.append("DpiPdf", userDpiPdf);
+
             const res = await fetch(`${url_fetch}/register/user`, {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(userForm)
+                body: formData
             });
             if (!res.ok) {
                 const data = await res.json();
@@ -85,7 +101,7 @@ export default function Register() {
             setError("Todos los campos son obligatorios, incluyendo la imagen.");
             return;
         }
-        if (!validateCompanyPassword(companyForm.Password)) {
+        if (!validatePassword(companyForm.Password)) {
             setError("La contraseña debe tener al menos 8 caracteres, una minúscula, una mayúscula y un número.");
             return;
         }
@@ -132,7 +148,7 @@ export default function Register() {
                 {error && <div className="mb-4 p-3 bg-red-100 text-red-700 rounded-md">{error}</div>}
 
                 {mode === "user" ? (
-                    <form onSubmit={handleUserRegister} className="space-y-4">
+                    <form onSubmit={handleUserRegister} className="space-y-4" encType="multipart/form-data">
                         <AuthInput label="Nombre" name="Name" value={userForm.Name} onChange={handleUserChange} />
                         <AuthInput label="Apellido" name="LastName" value={userForm.LastName} onChange={handleUserChange} />
                         <AuthInput label="CUI" name="CUI" value={userForm.CUI} onChange={handleUserChange} />
@@ -142,6 +158,28 @@ export default function Register() {
                         <AuthInput label="Fecha de Nacimiento" name="DateOfBirth" type="date" value={userForm.DateOfBirth} onChange={handleUserChange} />
                         <AuthInput label="Correo" name="Email" type="email" value={userForm.Email} onChange={handleUserChange} />
                         <AuthInput label="Contraseña" name="Password" type="password" value={userForm.Password} onChange={handleUserChange} />
+                        <div>
+                            <label className="block mb-1 font-medium">Foto de usuario</label>
+                            <input
+                                type="file"
+                                name="Photo"
+                                accept="image/*"
+                                onChange={handleUserFileChange}
+                                className="block w-full"
+                                required
+                            />
+                        </div>
+                        <div>
+                            <label className="block mb-1 font-medium">DPI (PDF)</label>
+                            <input
+                                type="file"
+                                name="DpiPdf"
+                                accept="application/pdf"
+                                onChange={handleUserFileChange}
+                                className="block w-full"
+                                required
+                            />
+                        </div>
                         <button
                             type="submit"
                             disabled={loading}
@@ -156,7 +194,7 @@ export default function Register() {
                         </button>
                     </form>
                 ) : (
-                    <form onSubmit={handleCompanyRegister} className="space-y-4">
+                    <form onSubmit={handleCompanyRegister} className="space-y-4" encType="multipart/form-data">
                         <AuthInput label="Nombre de la Empresa" name="CompanyName" value={companyForm.CompanyName} onChange={handleCompanyChange} />
                         <AuthInput label="NIT" name="NIT" value={companyForm.NIT} onChange={handleCompanyChange} />
                         <AuthInput label="Dirección" name="Address" value={companyForm.Address} onChange={handleCompanyChange} />
