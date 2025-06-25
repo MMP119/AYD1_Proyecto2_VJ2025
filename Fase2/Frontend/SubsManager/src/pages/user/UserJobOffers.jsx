@@ -9,6 +9,11 @@ export default function UserJobOffers() {
     const [jobOffers, setJobOffers] = useState([]);
     const [busqueda, setBusqueda] = useState("");
     const [area, setArea] = useState("todas");
+    // NUEVOS ESTADOS PARA FILTROS
+    const [fecha, setFecha] = useState("todas");
+    const [ubicacion, setUbicacion] = useState("todas");
+    const [jornada, setJornada] = useState("todas");
+    const [modalidad, setModalidad] = useState("todas");
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [selectedJob, setSelectedJob] = useState(null);
     const [cvFile, setCvFile] = useState(null);
@@ -30,14 +35,24 @@ export default function UserJobOffers() {
     const ofertasOrdenadas = useMemo(() => {
         const filtradas = jobOffers.filter(o =>
             o.JobName.toLowerCase().includes(busqueda.toLowerCase()) &&
-            (area === "todas" || o.AreaName === area)
+            (area === "todas" || o.AreaName === area) &&
+            (ubicacion === "todas" || o.Location === ubicacion) &&
+            (jornada === "todas" || o.WorkDay === jornada) &&
+            (modalidad === "todas" || o.Mode === modalidad) &&
+            (
+                fecha === "todas" ||
+                (fecha === "hoy" && new Date(o.PublicationDate).toDateString() === new Date().toDateString()) ||
+                (fecha === "ultimos7" && (new Date() - new Date(o.PublicationDate)) / (1000 * 60 * 60 * 24) <= 7) ||
+                (fecha === "ultimoMes" && (new Date() - new Date(o.PublicationDate)) / (1000 * 60 * 60 * 24) <= 30) ||
+                (fecha === "ultimoAño" && (new Date() - new Date(o.PublicationDate)) / (1000 * 60 * 60 * 24) <= 365)
+            )
         );
         return [...filtradas].sort((a, b) => {
             if (a.IsUrgent === 'Yes' && b.IsUrgent !== 'Yes') return -1;
             if (a.IsUrgent !== 'Yes' && b.IsUrgent === 'Yes') return 1;
             return 0;
         });
-    }, [busqueda, area, jobOffers]);
+    }, [busqueda, area, ubicacion, jornada, modalidad, fecha, jobOffers]);
 
     const openModal = (job) => {
         setSelectedJob(job);
@@ -132,6 +147,50 @@ export default function UserJobOffers() {
                     {[...new Set(jobOffers.map(o => o.AreaName))].map(a => (
                         <option key={a} value={a}>{a}</option>
                     ))}
+                </select>
+                {/* NUEVO: FILTRO POR FECHA */}
+                <select
+                    className="border px-3 py-2 rounded-md"
+                    value={fecha}
+                    onChange={e => setFecha(e.target.value)}
+                >
+                    <option value="todas">Todas las fechas</option>
+                    <option value="hoy">Publicadas hoy</option>
+                    <option value="ultimos7">Últimos 7 días</option>
+                    <option value="ultimoMes">Último mes</option>
+                    <option value="ultimoAño">Último año</option>
+                </select>
+                {/* NUEVO: FILTRO POR UBICACIÓN */}
+                <select
+                    className="border px-3 py-2 rounded-md"
+                    value={ubicacion}
+                    onChange={e => setUbicacion(e.target.value)}
+                >
+                    <option value="todas">Todas las ubicaciones</option>
+                    {[...new Set(jobOffers.map(o => o.Location))].map(u => (
+                        <option key={u} value={u}>{u}</option>
+                    ))}
+                </select>
+                {/* NUEVO: FILTRO POR JORNADA */}
+                <select
+                    className="border px-3 py-2 rounded-md"
+                    value={jornada}
+                    onChange={e => setJornada(e.target.value)}
+                >
+                    <option value="todas">Todas las jornadas</option>
+                    <option value="full time">Tiempo completo</option>
+                    <option value="half-time">Medio tiempo</option>
+                </select>
+                {/* NUEVO: FILTRO POR MODALIDAD */}
+                <select
+                    className="border px-3 py-2 rounded-md"
+                    value={modalidad}
+                    onChange={e => setModalidad(e.target.value)}
+                >
+                    <option value="todas">Todas las modalidades</option>
+                    <option value="in person">Presencial</option>
+                    <option value="remote">Remoto</option>
+                    <option value="hybrid">Híbrido</option>
                 </select>
             </div>
             {/* Lista de ofertas */}
