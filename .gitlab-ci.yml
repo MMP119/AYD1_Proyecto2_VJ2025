@@ -1,0 +1,15 @@
+stages:
+  - deploy 
+
+deploy_dev:
+  stage: deploy
+  tags:
+    - local
+  only:
+    - develop
+  script:
+    - echo "Starting deployment to development environment"
+    - cp "$ENV_PROD" fase2/.env.prod
+    - cd fase2
+    - docker-compose -f docker-compose.prod.yaml down
+    - docker-compose -f docker-compose.prod.yaml up -d --build
