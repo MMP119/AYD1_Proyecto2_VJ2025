@@ -580,3 +580,45 @@ async def update_user_profile(
             return updated
     finally:
         pool.release(conn)
+
+
+@router.get("/user/companies/with-jobs", response_model=List[dict])
+async def list_active_companies_with_jobs(request: Request):
+    """
+    Devuelve todas las empresas activas (aprobadas) con toda su información
+    y un listado de sus ofertas de trabajo activas, incluyendo requisitos.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Obtener todas las empresas activas
+            await cur.execute("""
+                SELECT *
+                FROM Company
+                WHERE State = 'approved'
+            """)
+            companies = await cur.fetchall()
+
+            # Para cada empresa, obtener sus trabajos activos y requisitos
+            for company in companies:
+                await cur.execute("""
+                    SELECT *
+                    FROM Job
+                    WHERE CompanyId = %s AND State = 'active'
+                """, (company["CompanyId"],))
+                jobs = await cur.fetchall()
+                # Para cada job, obtener requisitos
+                for job in jobs:
+                    await cur.execute("""
+                        SELECT MinimumEducation, YearsOfExperience, languages,
+                            MinimunAge, MaximunAge
+                        FROM PositionRequirement
+                        WHERE JobId = %s
+                    """, (job["JobId"],))
+                    reqs = await cur.fetchone()
+                    job["Requirements"] = reqs or {}
+                company["Jobs"] = jobs
+
+            return companies
+    finally:
+        pool.release(conn)
