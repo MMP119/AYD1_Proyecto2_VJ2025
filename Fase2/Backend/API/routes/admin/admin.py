@@ -5,6 +5,11 @@ from database import get_db_pool
 import aiomysql
 from datetime import datetime
 from typing import Dict
+from io import BytesIO
+from reportlab.pdfgen import canvas
+from reportlab.lib.pagesizes import letter
+from fastapi.responses import StreamingResponse
+
 
 router = APIRouter()
 
@@ -445,5 +450,108 @@ async def get_company_ratings(company_id: int, request: Request):
             summary["AverageRating"] = float(summary["AverageRating"]) if summary["AverageRating"] is not None else 0.0
             summary["Comments"] = comments
             return summary
+    finally:
+        pool.release(conn)
+
+
+@router.get("/report/companies-with-most-jobs")
+async def generate_report_companies_with_most_jobs(request: Request):
+    """
+    Genera un reporte en PDF con las empresas que tienen más solicitudes de empleo publicadas.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Consulta para obtener las empresas con más trabajos publicados
+            await cur.execute("""
+                SELECT c.CompanyName, COUNT(j.JobId) AS JobCount
+                FROM Company c
+                JOIN Job j ON c.CompanyId = j.CompanyId
+                GROUP BY c.CompanyId
+                ORDER BY JobCount DESC
+                LIMIT 10
+            """)
+            result = await cur.fetchall()
+
+            # Crear PDF
+            buffer = BytesIO()
+            c = canvas.Canvas(buffer, pagesize=letter)
+            c.drawString(100, 750, "Empresas con más solicitudes de empleo publicadas:")
+            y_position = 730
+            for row in result:
+                c.drawString(100, y_position, f"{row['CompanyName']} - {row['JobCount']} solicitudes")
+                y_position -= 20
+
+            c.save()
+
+            buffer.seek(0)
+            pdf_data = buffer.getvalue()
+
+            return StreamingResponse(BytesIO(pdf_data), media_type="application/pdf", headers={"Content-Disposition": "attachment; filename=companies_with_most_jobs.pdf"})
+    finally:
+        pool.release(conn)
+
+
+@router.get("/report/most-searched-job-category")
+async def generate_report_most_searched_job_category(request: Request):
+    """
+    Genera un reporte en PDF con la categoría de empleo más buscada por los usuarios.
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Consulta para obtener la categoría de empleo más buscada
+            await cur.execute("""
+                SELECT j.AreaId, a.AreaName, COUNT(ja.ApplicationJobId) AS ApplicationCount
+                FROM Job j
+                JOIN JobApplication ja ON j.JobId = ja.JobId
+                JOIN Area a ON j.AreaId = a.AreaId
+                GROUP BY j.AreaId
+                ORDER BY ApplicationCount DESC
+                LIMIT 1
+            """)
+            result = await cur.fetchone()
+
+            if not result:
+                raise HTTPException(status_code=404, detail="No se encontró información para generar el reporte.")
+
+            # Crear PDF
+            buffer = BytesIO()
+            c = canvas.Canvas(buffer, pagesize=letter)
+            c.drawString(100, 750, f"Categoría de empleo más buscada: {result['AreaName']}")
+            c.drawString(100, 730, f"Total de solicitudes: {result['ApplicationCount']}")
+            c.save()
+
+            buffer.seek(0)
+            pdf_data = buffer.getvalue()
+
+            return StreamingResponse(BytesIO(pdf_data), media_type="application/pdf", headers={"Content-Disposition": "attachment; filename=most_searched_job_category.pdf"})
+    finally:
+        pool.release(conn)
+
+
+@router.get("/report/custom-report")
+async def generate_custom_report(request: Request):
+    """
+    Genera un reporte en PDF con información personalizada (se puede personalizar según los requisitos).
+    """
+    pool, conn = await get_conn(request)
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # Puedes personalizar esta consulta según lo que necesites
+            await cur.execute("SELECT COUNT(*) AS TotalUsers FROM User")
+            result = await cur.fetchone()
+
+            # Crear PDF
+            buffer = BytesIO()
+            c = canvas.Canvas(buffer, pagesize=letter)
+            c.drawString(100, 750, "Reporte Personalizado:")
+            c.drawString(100, 730, f"Total de usuarios registrados: {result['TotalUsers']}")
+            c.save()
+
+            buffer.seek(0)
+            pdf_data = buffer.getvalue()
+
+            return StreamingResponse(BytesIO(pdf_data), media_type="application/pdf", headers={"Content-Disposition": "attachment; filename=custom_report.pdf"})
     finally:
         pool.release(conn)
