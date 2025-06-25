@@ -14,7 +14,8 @@ export default function Register() {
         Phone: "",
         DateOfBirth: "",
         Email: "",
-        Password: ""
+        Password: "",
+        ConfirmPassword: "" // Nuevo campo para usuario
     });
     const [userPhoto, setUserPhoto] = useState(null);
     const [userDpiPdf, setUserDpiPdf] = useState(null);
@@ -26,7 +27,8 @@ export default function Register() {
         Phone: "",
         LineOfBusiness: "",
         Email: "",
-        Password: ""
+        Password: "",
+        ConfirmPassword: "" // Nuevo campo
     });
     const [companyImage, setCompanyImage] = useState(null);
     const [loading, setLoading] = useState(false);
@@ -66,6 +68,10 @@ export default function Register() {
             setError("Todos los campos y archivos son obligatorios.");
             return;
         }
+        if (userForm.Password !== userForm.ConfirmPassword) {
+            setError("Las contraseñas no coinciden.");
+            return;
+        }
         if (!validatePassword(userForm.Password)) {
             setError("La contraseña debe tener al menos 8 caracteres, una minúscula, una mayúscula y un número.");
             return;
@@ -73,7 +79,9 @@ export default function Register() {
         setLoading(true);
         try {
             const formData = new FormData();
-            Object.entries(userForm).forEach(([key, value]) => formData.append(key, value));
+            Object.entries(userForm).forEach(([key, value]) => {
+                if (key !== "ConfirmPassword") formData.append(key, value);
+            });
             formData.append("Photo", userPhoto);
             formData.append("DpiPdf", userDpiPdf);
 
@@ -101,6 +109,10 @@ export default function Register() {
             setError("Todos los campos son obligatorios, incluyendo la imagen.");
             return;
         }
+        if (companyForm.Password !== companyForm.ConfirmPassword) {
+            setError("Las contraseñas no coinciden.");
+            return;
+        }
         if (!validatePassword(companyForm.Password)) {
             setError("La contraseña debe tener al menos 8 caracteres, una minúscula, una mayúscula y un número.");
             return;
@@ -108,7 +120,10 @@ export default function Register() {
         setLoading(true);
         try {
             const formData = new FormData();
-            Object.entries(companyForm).forEach(([key, value]) => formData.append(key, value));
+            // No enviar ConfirmPassword al backend
+            Object.entries(companyForm).forEach(([key, value]) => {
+                if (key !== "ConfirmPassword") formData.append(key, value);
+            });
             formData.append("Image", companyImage);
 
             const res = await fetch(`${url_fetch}/register/company`, {
@@ -171,6 +186,7 @@ export default function Register() {
                         <AuthInput label="Fecha de Nacimiento" name="DateOfBirth" type="date" value={userForm.DateOfBirth} onChange={handleUserChange} />
                         <AuthInput label="Correo" name="Email" type="email" value={userForm.Email} onChange={handleUserChange} />
                         <AuthInput label="Contraseña" name="Password" type="password" value={userForm.Password} onChange={handleUserChange} />
+                        <AuthInput label="Confirmar Contraseña" name="ConfirmPassword" type="password" value={userForm.ConfirmPassword} onChange={handleUserChange} />
                         <div>
                             <label className="block mb-1 font-medium">Foto de usuario</label>
                             <input
@@ -215,6 +231,7 @@ export default function Register() {
                         <AuthInput label="Line of Business" name="LineOfBusiness" value={companyForm.LineOfBusiness} onChange={handleCompanyChange} />
                         <AuthInput label="Correo" name="Email" type="email" value={companyForm.Email} onChange={handleCompanyChange} />
                         <AuthInput label="Contraseña" name="Password" type="password" value={companyForm.Password} onChange={handleCompanyChange} />
+                        <AuthInput label="Confirmar Contraseña" name="ConfirmPassword" type="password" value={companyForm.ConfirmPassword} onChange={handleCompanyChange} />
                         <div>
                             <label className="block mb-1 font-medium">Imagen de la Empresa</label>
                             <input
