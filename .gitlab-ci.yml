@@ -13,7 +13,7 @@ build_image_prod:
     - cp "$ENV_PROD" Fase2/.env.prod
     - cd Fase2
     - echo "Creando carpeta Data en el servidor" 
-    - mkdir -p /home/ubuntu/AYD/Data 
+    - mkdir -p $HOME/AYD/Data 
     - docker compose -f docker-compose.prod.yaml stop
     - docker compose -f docker-compose.prod.yaml build
 

@@ -11,7 +11,7 @@ services:
     networks:
       - ayd-net2
     volumes:
-      - ~/home/ubuntu/AYD/Data:/app/Data
+      - ~/$HOME/AYD/Data:/app/Data
 
   frontend:
     build:
