@@ -12,7 +12,10 @@ build_image_prod:
     - echo "Building Docker images"
     - cp "$ENV_PROD" Fase2/.env.prod
     - cd Fase2
-    - docker-compose -f docker-compose.prod.yaml build
+    - echo "Creando carpeta Data en el servidor" 
+    - mkdir -p /home/ubuntu/AYD/Data 
+    - docker compose -f docker-compose.prod.yaml stop
+    - docker compose -f docker-compose.prod.yaml build
 
 deploy_prod:
   stage: deploy
@@ -24,6 +27,5 @@ deploy_prod:
     - echo "Starting deployment to development environment"
     - cp "$ENV_PROD" Fase2/.env.prod
     - cd Fase2
-    - docker-compose -f docker-compose.prod.yaml stop
-    - docker-compose -f docker-compose.prod.yaml rm -f
-    - docker-compose -f docker-compose.prod.yaml up -d
+    - docker compose -f docker-compose.prod.yaml rm -f
+    - docker compose -f docker-compose.prod.yaml up -d
