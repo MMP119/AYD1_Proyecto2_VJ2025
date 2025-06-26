@@ -1,4 +1,4 @@
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, Router } from "react-router-dom";
 
 // Basicas
 import Login from "../pages/Auth/Login";
@@ -27,6 +27,11 @@ import CompanyJobHistory from "../pages/companys/JobHistory";
 import CompanyProfile from "../pages/companys/UpdatePerfil";
 import ManageJobs from "../pages/companys/ModifyJobs";
 import UserCompanies from "../pages/user/UserCompanies";
+import EdithProfileCompany from "../pages/admin/EdithProfileCompany";
+import ViewProfileCompany from "../pages/admin/ViewProfileCompany";
+import DownloaderReport from "../pages/admin/DownloaderReport";
+import ReportUserCompany from "../pages/admin/ReportUserCompany";
+import ReportCompanyUser from "../pages/admin/ReportCompanyUser";
 
 export default function AppRoutes() {
     return (
@@ -83,6 +88,51 @@ export default function AppRoutes() {
                 }
             />
 
+            <Route
+                path="/admin/editprofilecompany"
+                element={
+                    <ProtectedRoute role="admin">
+                        <EdithProfileCompany />
+                    </ProtectedRoute>
+                }
+            />
+
+            <Route
+                path="/admin/viewprofilecompany"
+                element={
+                    <ProtectedRoute role="admin">
+                        <ViewProfileCompany />
+                    </ProtectedRoute>
+                }
+            />
+
+            <Route
+                path="/admin/downloaderport"
+                element={
+                    <ProtectedRoute role="admin">
+                        <DownloaderReport />
+                    </ProtectedRoute>
+                }
+            />
+
+            <Route
+                path="/admin/reportusercompany"
+                element={
+                    <ProtectedRoute role="admin">
+                        <ReportUserCompany />
+                    </ProtectedRoute>
+                }
+            />
+
+            <Route
+                path="/admin/reportcompanyuser"
+                element={
+                    <ProtectedRoute role="admin">
+                        <ReportCompanyUser />
+                    </ProtectedRoute>
+                }
+            />
+
             {/* ----------------------------------------------- User Routes */}
 
             <Route
@@ -129,6 +179,7 @@ export default function AppRoutes() {
                     </ProtectedRoute>
                 }
             />
+
 
 
             {/* ----------------------------------------------- Company Routes */}

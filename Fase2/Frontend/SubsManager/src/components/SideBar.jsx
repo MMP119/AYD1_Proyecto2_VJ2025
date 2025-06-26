@@ -13,6 +13,11 @@ export default function Sidebar() {
         { path: "/admin/companies/approved", label: "Empresas Aprobadas" },
         { path: "/admin/user-management", label: "Gestión de Usuarios" },
         { path: "/admin/reports", label: "Reportes" },
+        { path: "/admin/editprofilecompany", label: "Editar Perfil de Empresa" },
+        { path: "/admin/viewprofilecompany", label: "Perfil Empresa" },
+        { path: "/admin/downloaderport", label: "Reportes" },
+        { path: "/admin/reportusercompany", label: "Reporte Usuario Empresa" },
+        { path: "/admin/reportcompanyuser", label: "Reporte Empresa Usuario" },
       ]
   }else if (user?.role === "user"){  
     links = [

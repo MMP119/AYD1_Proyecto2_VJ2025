@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Request, Body, Query
+from fastapi import APIRouter, HTTPException, Request, Body, Query, UploadFile, File, Form
 from pydantic import BaseModel
 from typing import List
 from database import get_db_pool
@@ -10,9 +10,13 @@ from reportlab.pdfgen import canvas
 from reportlab.lib.pagesizes import letter
 from fastapi.responses import StreamingResponse
 from fastapi.responses import JSONResponse
-
+import os
+import secrets
 
 router = APIRouter()
+
+data_dir = os.path.join(os.getcwd(), "Data")
+os.makedirs(data_dir, exist_ok=True)
 
 async def get_conn(request: Request):
     pool = await get_db_pool(request.app)
@@ -273,43 +277,77 @@ async def get_company_profile(company_id: int, request: Request):
 
 
 @router.put("/companies/{company_id}", response_model=dict)
-async def update_company_profile(company_id: int, request: Request, company_data: Dict):
+async def update_company_profile(
+    company_id: int,
+    request: Request,
+    CompanyName: str = Form(None),
+    NIT: str = Form(None),
+    Address: str = Form(None),
+    Phone: str = Form(None),
+    LineOfBusiness: str = Form(None),
+    InstallationPhoto: UploadFile = File(None)
+):
     """
-    Permite a la empresa actualizar su perfil (excepto el correo electrónico).
+    Permite a la empresa actualizar su perfil (excepto el correo electrónico) y subir una foto de las instalaciones.
     """
     pool, conn = await get_conn(request)
     try:
-        async with conn.cursor(aiomysql.DictCursor) as cur:  # Usa aiomysql.DictCursor aquí
+        async with conn.cursor(aiomysql.DictCursor) as cur:
             # Validar si la empresa existe
             await cur.execute("SELECT * FROM Company WHERE CompanyId = %s", (company_id,))
             existing_company = await cur.fetchone()
-            
+
             if not existing_company:
                 raise HTTPException(status_code=404, detail="Empresa no encontrada")
             
-            # Actualizar los datos (excepto correo electrónico)
-            update_query = """
-                UPDATE Company 
-                SET CompanyName = %s, NIT = %s, Address = %s, Phone = %s, LineOfBusiness = %s, 
-                    InstallationPhotoPath = %s
-                WHERE CompanyId = %s
-            """
-            
-            # Realizar la actualización
-            await cur.execute(update_query, (
-                company_data.get("CompanyName", existing_company["CompanyName"]),
-                company_data.get("NIT", existing_company["NIT"]),
-                company_data.get("Address", existing_company["Address"]),
-                company_data.get("Phone", existing_company["Phone"]),
-                company_data.get("LineOfBusiness", existing_company["LineOfBusiness"]),
-                company_data.get("InstallationPhotoPath", existing_company["InstallationPhotoPath"]),
-                company_id
-            ))
-            
+            fields = []
+            values = []
+
+            # Campos de texto
+            if CompanyName:
+                fields.append("CompanyName = %s")
+                values.append(CompanyName)
+            if NIT:
+                fields.append("NIT = %s")
+                values.append(NIT)
+            if Address:
+                fields.append("Address = %s")
+                values.append(Address)
+            if Phone:
+                fields.append("Phone = %s")
+                values.append(Phone)
+            if LineOfBusiness:
+                fields.append("LineOfBusiness = %s")
+                values.append(LineOfBusiness)
+
+            # Foto de Instalación
+            photo_path = None
+            if InstallationPhoto:
+                imgs_dir = os.path.join(data_dir, "CompanyPhotos")
+                os.makedirs(imgs_dir, exist_ok=True)
+                photo_filename = f"{company_id}_{secrets.token_hex(4)}.jpg"
+                photo_path = os.path.join(imgs_dir, photo_filename)
+                with open(photo_path, "wb") as f:
+                    content = await InstallationPhoto.read()
+                    f.write(content)
+                rel_photo_path = os.path.relpath(photo_path, os.getcwd())
+                fields.append("InstallationPhotoPath = %s")
+                values.append(rel_photo_path)
+
+            if not fields:
+                raise HTTPException(status_code=400, detail="No se enviaron datos para actualizar.")
+
+            values.append(company_id)
+            update_query = f"UPDATE Company SET {', '.join(fields)} WHERE CompanyId = %s"
+            await cur.execute(update_query, values)
             await conn.commit()
-            
+
             # Retornar los datos actualizados
-            await cur.execute("SELECT * FROM Company WHERE CompanyId = %s", (company_id,))
+            await cur.execute("""
+                SELECT CompanyId, CompanyName, NIT, Address, Phone, LineOfBusiness, 
+                       InstallationPhotoPath, State, RegistrationDate
+                FROM Company WHERE CompanyId = %s
+            """, (company_id,))
             updated_company = await cur.fetchone()
             return updated_company
     finally:
