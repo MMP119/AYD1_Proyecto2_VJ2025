@@ -1,10 +1,8 @@
 stages:
   - build
-  - deploy 
+  - deploy
 
 build_image_prod:
-  only:
-    - test
   stage: build
   tags:
     - prod
@@ -16,16 +14,18 @@ build_image_prod:
     - mkdir -p $HOME/AYD/Data 
     - docker compose -f docker-compose.prod.yaml stop
     - docker compose -f docker-compose.prod.yaml build
+  only:
+    - test
 
 deploy_prod:
   stage: deploy
   tags:
     - prod
-  only:
-    - test
   script:
     - echo "Starting deployment to development environment"
     - cp "$ENV_PROD" Fase2/.env.prod
     - cd Fase2
     - docker compose -f docker-compose.prod.yaml rm -f
     - docker compose -f docker-compose.prod.yaml up -d
+  only:
+    - test
