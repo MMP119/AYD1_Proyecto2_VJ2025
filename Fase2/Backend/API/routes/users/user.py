@@ -5,7 +5,7 @@ from datetime import datetime
 from database import get_db_pool
 import aiomysql
 import os
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from io import BytesIO
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
@@ -315,50 +315,111 @@ async def print_job_pdf(request: Request, JobId: int):
 
 
 # Modelo para crear calificación de empresa
-class CompanyRatingCreate(BaseModel):
+class RatingCreate(BaseModel):
     rating: int
-    comment: Optional[str] = None
+    comment: str
 
-@router.post("/users/{UserId}/applications/{ApplicationJobId}/rating", status_code=201, response_model=dict)
-async def rate_company(request: Request, UserId: int, ApplicationJobId: int, data: CompanyRatingCreate):
+@router.post("/users/{UserId}/companies/{CompanyId}/rating", status_code=201)
+async def create_company_rating(
+    request: Request,
+    UserId: int,
+    CompanyId: int,
+    data: RatingCreate
+):
     """
-    Permite al usuario calificar a la empresa de una aplicación en estado 'Finalista' o 'Proceso Finalizado'.
+    Permite al usuario calificar a la empresa solo si ya fue finalista
+    o si el proceso finalizó.
     """
-    pool, conn = await get_conn(request)
+    pool, conn = await get_db_pool(request.app), None
+    conn = await pool.acquire()
     try:
         async with conn.cursor(aiomysql.DictCursor) as cur:
-            # Verificar aplicación y estado
-            await cur.execute("""
-                SELECT ja.UserId, sa.StateName, j.CompanyId
-                FROM JobApplication ja
-                JOIN StatesApplication sa ON ja.ApplicationStatus = sa.StateID
-                JOIN Job j ON ja.JobId = j.JobId
-                WHERE ja.ApplicationJobId = %s
-            """, (ApplicationJobId,))
-            row = await cur.fetchone()
-            if not row or row["UserId"] != UserId:
-                raise HTTPException(status_code=404, detail="Aplicación no encontrada")
-            if row["StateName"] not in ('Finalista','Proceso Finalizado'):
-                raise HTTPException(status_code=400, detail="No se puede calificar en este estado de aplicación")
+            # 1) Verificar existencia de empresa
+            await cur.execute("SELECT 1 FROM Company WHERE CompanyId = %s", (CompanyId,))
+            if not await cur.fetchone():
+                raise HTTPException(404, "Empresa no encontrada")
 
-            # Insertar calificación
-            await cur.execute("""
-                INSERT INTO CompanyRating (CompanyId, UserId, Rating, Comment)
-                VALUES (%s, %s, %s, %s)
-            """, (row["CompanyId"], UserId, data.rating, data.comment))
+            # 2) Verificar existencia de usuario
+            await cur.execute("SELECT 1 FROM `User` WHERE UserId = %s", (UserId,))
+            if not await cur.fetchone():
+                raise HTTPException(404, "Usuario no encontrado")
+
+            # 3) Comprobar que tenga una aplicación en estado Finalista o Proceso Finalizado
+            await cur.execute(
+                """
+                SELECT 1
+                  FROM JobApplication ja
+                  JOIN Job j ON ja.JobId = j.JobId
+                 WHERE ja.UserId = %s
+                   AND j.CompanyId = %s
+                   AND ja.ApplicationStatus IN (3,4)
+                LIMIT 1
+                """,
+                (UserId, CompanyId)
+            )
+            if not await cur.fetchone():
+                raise HTTPException(
+                    400,
+                    "No puedes calificar: no tienes ninguna aplicación en estado Finalista o Proceso Finalizado."
+                )
+
+            # 4) Insertar la calificación
+            await cur.execute(
+                """
+                INSERT INTO CompanyRating
+                  (CompanyId, UserId, Rating, Comment, RatingDate)
+                VALUES (%s, %s, %s, %s, NOW())
+                """,
+                (CompanyId, UserId, data.rating, data.comment)
+            )
             await conn.commit()
             rating_id = cur.lastrowid
-            return {
-                "RatingId": rating_id,
-                "CompanyId": row["CompanyId"],
-                "UserId": UserId,
-                "Rating": data.rating,
-                "Comment": data.comment,
-                "RatingDate": datetime.utcnow().isoformat()
-            }
+
+            # 5) Recuperar el registro recién creado
+            await cur.execute(
+                """
+                SELECT RatingId, CompanyId, UserId, Rating, Comment, RatingDate
+                  FROM CompanyRating
+                 WHERE RatingId = %s
+                """,
+                (rating_id,)
+            )
+            new_rating = await cur.fetchone()
+
+            # 6) Convertir el datetime a cadena ISO
+            if new_rating and isinstance(new_rating.get("RatingDate"), datetime):
+                new_rating["RatingDate"] = new_rating["RatingDate"].isoformat()
+
+        return JSONResponse(content=new_rating)
     finally:
         pool.release(conn)
 
+
+#verifica si el usuario ya calificó a la empresa
+@router.get("/users/{UserId}/companies/{CompanyId}/rating/check")
+async def check_user_company_rating(request: Request, UserId: int, CompanyId: int):
+    """
+    Verifica si el usuario ya ha calificado a la empresa.
+    Retorna {'exists': True} si existe una fila en CompanyRating, False en caso contrario.
+    """
+    pool, conn = await get_db_pool(request.app), None
+    conn = await pool.acquire()
+    try:
+        async with conn.cursor() as cur:
+            await cur.execute(
+                """
+                SELECT 1
+                  FROM CompanyRating
+                 WHERE UserId = %s
+                   AND CompanyId = %s
+                LIMIT 1
+                """,
+                (UserId, CompanyId)
+            )
+            row = await cur.fetchone()
+        return JSONResponse({"exists": bool(row)})
+    finally:
+        pool.release(conn)
 
 
 # Modelo para respuesta de calificación con usuario y puesto
@@ -417,56 +478,106 @@ async def get_company_ratings(request: Request, CompanyId: int):
 
 
 
-# Modelo para reporte de empresa
-class CompanyReportCreate(BaseModel):
+class ReportCreate(BaseModel):
     category: str
     reason: str
 
-
-# Endpoint para reportar empresa
-@router.post(
-    "/users/{UserId}/applications/{ApplicationJobId}/report",
-    status_code=201,
-    response_model=dict
-)
-async def report_company(request: Request, UserId: int, ApplicationJobId: int, data: CompanyReportCreate):
+@router.get("/users/{UserId}/companies/{CompanyId}/report/check")
+async def check_user_company_report(request: Request, UserId: int, CompanyId: int):
     """
-    Permite al usuario reportar a la empresa de una aplicación en estado 'Proceso Finalizado'.
+    Verifica si el usuario ya ha reportado a la empresa.
+    Retorna {"exists": True} si ya hay un reporte, False en caso contrario.
     """
-    pool, conn = await get_conn(request)
+    pool, conn = await get_db_pool(request.app), None
+    conn = await pool.acquire()
     try:
-        async with conn.cursor(aiomysql.DictCursor) as cur:
+        async with conn.cursor() as cur:
             await cur.execute(
                 """
-                SELECT ja.UserId, sa.StateName, j.CompanyId
-                FROM JobApplication ja
-                JOIN StatesApplication sa ON ja.ApplicationStatus = sa.StateID
-                JOIN Job j ON ja.JobId = j.JobId
-                WHERE ja.ApplicationJobId = %s
+                SELECT 1
+                  FROM CompanyReport
+                 WHERE UserId = %s
+                   AND CompanyId = %s
+                LIMIT 1
                 """,
-                (ApplicationJobId,)
+                (UserId, CompanyId)
             )
-            row = await cur.fetchone()
-            if not row or row["UserId"] != UserId:
-                raise HTTPException(status_code=404, detail="Aplicación no encontrada")
-            if row["StateName"] != 'Proceso Finalizado':
-                raise HTTPException(status_code=400, detail="Solo se puede reportar al finalizar el proceso")
+            exists = await cur.fetchone() is not None
+        return JSONResponse({"exists": exists})
+    finally:
+        pool.release(conn)
 
+@router.post("/users/{UserId}/companies/{CompanyId}/report", status_code=201)
+async def create_company_report(
+    request: Request,
+    UserId: int,
+    CompanyId: int,
+    data: ReportCreate
+):
+    """
+    Permite al usuario reportar a la empresa solo si tiene
+    una aplicación en estado Finalista (3) o Proceso Finalizado (4).
+    """
+    pool, conn = await get_db_pool(request.app), None
+    conn = await pool.acquire()
+    try:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            # 1) Verificar existencia de empresa
+            await cur.execute("SELECT 1 FROM Company WHERE CompanyId = %s", (CompanyId,))
+            if not await cur.fetchone():
+                raise HTTPException(404, "Empresa no encontrada")
+
+            # 2) Verificar existencia de usuario
+            await cur.execute("SELECT 1 FROM `User` WHERE UserId = %s", (UserId,))
+            if not await cur.fetchone():
+                raise HTTPException(404, "Usuario no encontrado")
+
+            # 3) Comprobar que tenga aplicación finalista o proceso finalizado
             await cur.execute(
-                "INSERT INTO CompanyReport (UserId, CompanyId, Category, Reason) VALUES (%s, %s, %s, %s)",
-                (UserId, row["CompanyId"], data.category, data.reason)
+                """
+                SELECT 1
+                  FROM JobApplication ja
+                  JOIN Job j ON ja.JobId = j.JobId
+                 WHERE ja.UserId = %s
+                   AND j.CompanyId = %s
+                   AND ja.ApplicationStatus IN (3,4)
+                LIMIT 1
+                """,
+                (UserId, CompanyId)
+            )
+            if not await cur.fetchone():
+                raise HTTPException(
+                    400,
+                    "No puedes reportar: no tienes ninguna aplicación en estado Finalista o Proceso Finalizado."
+                )
+
+            # 4) Insertar reporte
+            await cur.execute(
+                """
+                INSERT INTO CompanyReport
+                  (UserId, CompanyId, Category, Reason, ReportDate, Status)
+                VALUES (%s, %s, %s, %s, NOW(), 'pending')
+                """,
+                (UserId, CompanyId, data.category, data.reason)
             )
             await conn.commit()
             report_id = cur.lastrowid
-            return {
-                "ReportId": report_id,
-                "UserId": UserId,
-                "CompanyId": row["CompanyId"],
-                "Category": data.category,
-                "Reason": data.reason,
-                "ReportDate": datetime.utcnow().isoformat(),
-                "Status": "pending"
-            }
+
+            # 5) Recuperar y formatear el reporte
+            await cur.execute(
+                """
+                SELECT ReportId, UserId, CompanyId, Category, Reason, ReportDate, Status
+                  FROM CompanyReport
+                 WHERE ReportId = %s
+                """,
+                (report_id,)
+            )
+            new_report = await cur.fetchone()
+            # convertimos datetime a ISO
+            if new_report and isinstance(new_report.get("ReportDate"), datetime):
+                new_report["ReportDate"] = new_report["ReportDate"].isoformat()
+
+        return JSONResponse(new_report)
     finally:
         pool.release(conn)
 
