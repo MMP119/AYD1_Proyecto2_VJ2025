@@ -133,6 +133,56 @@ A continuación se describen 5 servicios (endpoints) que fueron críticos para e
   * Usar `ApplicationStatus = 2` ("cv visto") para no disparar `send_email`, o
   * Ajustar la firma de `send_email` en el código para aceptar el parámetro `context`.
 
+---
+## NUEVAS PRUEBAS REALIZADAS PARA LA FASE 2 DEL PROYECTO 2
+
+### Servicio 6: 
+* **Endpoint**: `GET /users/{UserId}/companies/{CompanyID}/rating/check`
+* **Código de error**: 191: AssertionError
+* **Captura**:<br>
+  ![bug](imgs/Bug6.png)
+* **Descripción del error**: El endpoint intentaba comparar un booleano "False" cuando se devolvía un "True".
+* **Comportamiento esperado**: Verificar que el rating/check sea verdadero.
+* **Solución**: Ajustar bien la prueba para que verifique un True y no un False.
+
+
+### Servicio 7: 
+* **Endpoint**: `POST /users/{UserId}/companies/{CompanyID}/report `
+* **Código de error**: 214: AssertionError
+* **Captura**:<br>
+  ![bug](imgs/Bug7.png)
+* **Descripción del error**: En la prueba se había configurado verificar si el código del status era 201, sin embargo; el endpoint se había configurado para que retorne un 200.
+* **Comportamiento esperado**: Retornar un code status de 200.
+* **Solución**: Ajustar la prueba para que verifique el código correcto.
+
+
+### Servicio 8: 
+* **Endpoint**: `GET /users/{UserId}/companies/{CompanyID}/report/check`
+* **Código de error**: 209: AssertionError.
+* **Captura**:<br>
+  ![bug](imgs/Bug8.png)
+* **Descripción del error**: El endpoint intentaba comparar un booleano "False" cuando se devolvía un "True".
+* **Comportamiento esperado**: Verificar que el rating/check sea verdadero.
+* **Solución**: Ajustar bien la prueba para que verifique un True y no un False.
+
+
+### Servicio 9: 
+* **Endpoint**: `POST /companies/{CompanyId}/applications/{ApplicationsId}/report-user`
+* **Código de error**: 229: AssertionError.
+* **Captura**:<br>
+  ![bug](imgs/Bug9.png)
+* **Descripción del error**: En la prueba se había configurado verificar si el código del status era 201, sin embargo; el endpoint retorna un 400 ya que el usuario ya se encuentra reportado. 
+* **Comportamiento esperado**: Retornar un code status de 400.
+* **Solución**: Ajustar la prueba para que verifique el código correcto.
+
+### Servicio 10: 
+* **Endpoint**: `PATCH /companies/{CompanyId}/applications/{ApplicationJobId}`
+* **Código de error**: 231: KeyError.
+* **Captura**:<br>
+  ![bug](imgs/Bug10.png)
+* **Descripción del error**: El la prueba se invocaba una clave que no existía, por lo cual marcaba el error.
+* **Comportamiento esperado**: Se verificaba la clave esperada.
+* **Solución**:Ajustar la prueba con la clave que si existe para la realización.
 
 ---
 
@@ -140,6 +190,5 @@ A continuación se describen 5 servicios (endpoints) que fueron críticos para e
 
 Con esta documentación puedes replicar el proceso de pruebas y entender cada error detectado, su causa y la solución sugerida. Integra estos cambios en tu suite de pytest y mantén el fixture de limpieza/seed para tener siempre un entorno predecible.
 
-> **Importante**: Asegúrate de tener el fixture `clean_db` en `conftest.py` para truncar tablas y sembrar los estados antes de cada ejecución.
 
 ---

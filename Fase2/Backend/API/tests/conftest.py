@@ -1,22 +1,42 @@
 import sys
 import os
 
-
 os.environ["DB_HOST"] = "127.0.0.1"
 os.environ["DB_PORT"] = "3306"
 os.environ["DB_USER"] = "root"
 os.environ["DB_PASSWORD"] = "analisis1-2025"
 os.environ["DB_NAME"] = "TechTrabajo"
 
-# __file__ es .../API/tests/conftest.py
-# os.path.dirname(__file__) → .../API/tests
-# os.path.dirname(...)       → .../API
+# Ajustar ruta para importar la aplicación
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
 
+# parchear envío de emails para tests
+def _noop_send_email(*args, **kwargs):
+    # no-op
+    return None
+
+# intentamos sobreescribir antes de que se use
+try:
+    import mailer
+    mailer.send_email = _noop_send_email
+except ImportError:
+    pass
+
 import pytest
+
+# Evitar envíos reales de email durante tests
+def pytest_runtest_setup(item):
+    # parchea la función send_email para que sea no-op
+    try:
+        import mailer
+        async def _noop_send(subject, to, template_name, context):
+            return None
+        mailer.send_email = _noop_send
+    except ImportError:
+        pass
+
 from fastapi.testclient import TestClient
 from main import app
-from database import get_db_pool
 
 @pytest.fixture(scope="module")
 def client():
@@ -26,23 +46,3 @@ def client():
     """
     with TestClient(app) as c:
         yield c
-
-
-@pytest.fixture(autouse=True)
-async def clean_db(client):  # se ejecuta antes de cada test
-    pool = await get_db_pool(app)
-    conn = await pool.acquire()
-    try:
-        async with conn.cursor() as cur:
-            # Orden importa: FK first
-            await cur.execute("TRUNCATE TABLE JobApplication")
-            await cur.execute("TRUNCATE TABLE CV")
-            await cur.execute("TRUNCATE TABLE PositionRequirement")
-            await cur.execute("TRUNCATE TABLE Job")
-            await cur.execute("TRUNCATE TABLE Company")
-            await cur.execute("TRUNCATE TABLE User")
-            await conn.commit()
-    finally:
-        pool.release(conn)
-    # yield para que pytest espere a limpiar antes de cada test
-    yield
