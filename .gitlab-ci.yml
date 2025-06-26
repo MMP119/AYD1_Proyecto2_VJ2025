@@ -7,7 +7,7 @@ build_image_prod:
     - test
   stage: build
   tags:
-    - local
+    - prod
   script:
     - echo "Building Docker images"
     - cp "$ENV_PROD" Fase2/.env.prod
@@ -17,7 +17,7 @@ build_image_prod:
 deploy_prod:
   stage: deploy
   tags:
-    - local
+    - prod
   only:
     - test
   script:
