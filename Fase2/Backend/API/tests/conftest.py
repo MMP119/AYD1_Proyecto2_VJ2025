@@ -1,7 +1,7 @@
 import sys
 import os
 
-os.environ["DB_HOST"] = "127.0.0.1"
+os.environ["DB_HOST"] = "db-test"  
 os.environ["DB_PORT"] = "3306"
 os.environ["DB_USER"] = "root"
 os.environ["DB_PASSWORD"] = "analisis1-2025"
