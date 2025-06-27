@@ -8,6 +8,7 @@ import os
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from io import BytesIO
 from reportlab.lib.pagesizes import letter
+from reportlab.lib.colors import HexColor, black, white
 from reportlab.pdfgen import canvas
 import re
 import bcrypt
@@ -229,86 +230,111 @@ async def check_application(request: Request, JobId: int, user_id: int):
 @router.get("/jobs/{JobId}/print-pdf")
 async def print_job_pdf(request: Request, JobId: int):
     """
-    Genera un PDF con la oferta de empleo especificada.
-    Campos incluidos:
-      - Nombre del puesto
-      - Ubicación física
-      - Empresa
-      - Sueldo mensual
-      - Tipo de contrato
-      - Jornada laboral
-      - Modalidad de trabajo
-      - Descripción extendida
-      - Requerimientos: educación mínima, años de experiencia, idiomas, rango de edad
+    Genera un PDF estilizado con encabezado y colores para la oferta de empleo.
     """
     pool, conn = await get_conn(request)
     try:
         async with conn.cursor(aiomysql.DictCursor) as cur:
-            # Obtener datos principales del job
-            await cur.execute("""
+            await cur.execute(
+                """
                 SELECT j.JobName, j.Location, c.CompanyName, j.Salary,
                        j.TypeOfContract, j.WorkDay, j.Mode, j.Description
                 FROM Job j
                 JOIN Company c ON j.CompanyId = c.CompanyId
                 WHERE j.JobId = %s AND j.State = 'active'
-            """, (JobId,))
+                """, (JobId,)
+            )
             job = await cur.fetchone()
             if not job:
-                raise HTTPException(status_code=404, detail="Oferta no encontrada")
+                raise HTTPException(404, "Oferta no encontrada")
 
-            # Obtener requerimientos
-            await cur.execute("""
+            await cur.execute(
+                """
                 SELECT MinimumEducation, YearsOfExperience, languages,
                        MinimunAge, MaximunAge
                 FROM PositionRequirement
                 WHERE JobId = %s
-            """, (JobId,))
+                """, (JobId,)
+            )
             req = await cur.fetchone() or {}
 
-        # Generar PDF en memoria
+        # Crear PDF
         buffer = BytesIO()
         p = canvas.Canvas(buffer, pagesize=letter)
         width, height = letter
-        y = height - 50  # margen superior
 
-        # Título
-        p.setFont("Helvetica-Bold", 16)
-        p.drawString(50, y, f"Oferta de Empleo: {job['JobName']}")
-        y -= 30
+        # Encabezado
+        header_height = 60
+        p.setFillColor(HexColor('#004080'))
+        p.rect(0, height - header_height, width, header_height, fill=1)
+        # Título en encabezado
+        p.setFont('Helvetica-Bold', 20)
+        p.setFillColor(white)
+        p.drawCentredString(width / 2, height - header_height + 20, "TechTrabajo")
 
-        p.setFont("Helvetica", 12)
-        # Detalles
-        lines = [
-            f"Empresa: {job['CompanyName']}",
-            f"Ubicación: {job['Location']}",
-            f"Salario mensual: Q{job['Salary']:.2f}",
-            f"Contrato: {job['TypeOfContract']}",
-            f"Jornada: {job['WorkDay']}",
-            f"Modalidad: {job['Mode']}",
-            "",  # línea en blanco
-            "Descripción:", job['Description'],
-            "",  # línea en blanco
-            "Requerimientos:",
-            f"  - Educación mínima: {req.get('MinimumEducation', 'N/A')}",
-            f"  - Años de experiencia: {req.get('YearsOfExperience', 'N/A')}",
-            f"  - Idiomas: {req.get('languages', 'N/A')}",
-            f"  - Rango de edad: {req.get('MinimunAge', 'N/A')} - {req.get('MaximunAge', 'N/A')} años",
+        # Título de oferta
+        p.setFont('Helvetica-Bold', 16)
+        p.setFillColor(black)
+        p.drawString(50, height - header_height - 20, f"Oferta: {job['JobName']}")
+
+        y = height - header_height - 50
+        p.setFont('Helvetica', 12)
+        p.setFillColor(black)
+
+        fields = [
+            ('Empresa', job['CompanyName']),
+            ('Ubicación', job['Location']),
+            ('Salario', f"Q{job['Salary']:.2f}"),
+            ('Contrato', job['TypeOfContract'].capitalize()),
+            ('Jornada', job['WorkDay'].capitalize()),
+            ('Modalidad', job['Mode'].capitalize()),
         ]
-        for line in lines:
+        for label, value in fields:
+            p.setFont('Helvetica-Bold', 12)
+            p.drawString(50, y, f"{label}:")
+            p.setFont('Helvetica', 12)
+            p.drawString(150, y, value)
+            y -= 18
+
+        y -= 10
+        p.setFont('Helvetica-Bold', 12)
+        p.drawString(50, y, "Descripción:")
+        y -= 18
+        p.setFont('Helvetica', 12)
+        text = p.beginText(50, y)
+        text.textLines(job['Description'])
+        p.drawText(text)
+        y = text.getY() - 20
+
+        p.setFont('Helvetica-Bold', 12)
+        p.drawString(50, y, "Requerimientos:")
+        y -= 18
+        p.setFont('Helvetica', 12)
+        bullets = [
+            f"Educación mínima: {req.get('MinimumEducation', 'N/A')}",
+            f"Años de experiencia: {req.get('YearsOfExperience', 'N/A')}",
+            f"Idiomas: {req.get('languages', 'N/A')}",
+            f"Edad: {req.get('MinimunAge', 'N/A')} - {req.get('MaximunAge', 'N/A')} años",
+        ]
+        for item in bullets:
             if y < 50:
                 p.showPage()
                 y = height - 50
-                p.setFont("Helvetica", 12)
-            p.drawString(50, y, line)
-            y -= 20
+            p.drawString(70, y, f"• {item}")
+            y -= 16
 
         p.showPage()
         p.save()
         buffer.seek(0)
 
-        filename = f"oferta_{JobId}_{datetime.utcnow().strftime('%Y%m%d')}.pdf"
-        return StreamingResponse(buffer, media_type='application/pdf',
-                            headers={"Content-Disposition": f"attachment;filename={filename}"})
+        filename = f"TechTrabajo_Oferta_{JobId}_{datetime.utcnow():%Y%m%d}.pdf"
+        return StreamingResponse(
+            buffer,
+            media_type='application/pdf',
+            headers={
+                'Content-Disposition': f'attachment; filename="{filename}"'
+            }
+        )
     finally:
         pool.release(conn)
 
