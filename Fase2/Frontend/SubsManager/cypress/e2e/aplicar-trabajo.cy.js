@@ -1,7 +1,7 @@
-describe('Login de Usuario', () => {
+describe('Aplicar a trabajo usuario', () => {
   it('Login session', () => {
     cy.visit('http://localhost:5173/')
-    cy.get('#email').type('carlos.garcia@email.com')
+    cy.get('#email').type('carlos.gomez@example.com')
     cy.get('#password').type('test')
     cy.get('.space-y-4 > .w-full').click()
 

@@ -186,10 +186,10 @@ CREATE TABLE `CompanyRating` (
 
 
 -- Insertar datos de ejemplo en la tabla User
-INSERT INTO `User` (Name, LastName, CUI, Gender, Address, Phone, DateOfBirth, Email, PasswordHash, Active) 
+INSERT INTO `User` (Name, LastName, CUI, Gender, Address, Phone, DateOfBirth, Email, PasswordHash, Active, IsEmailVerified) 
 VALUES 
-('Carlos', 'Gomez', '123456789012', 'Masculino', 'Calle Ficticia 123, Ciudad', '+56912345678', '1990-05-15', 'carlos.gomez@example.com', '$2a$12$GWOR7AZ1f3fgGChHy995Zu3fAQduz.vUVsUVqmwoUbhZjdtRRGBNm', 'Active'),
-('Ana', 'Martinez', '987654321098', 'Femenino', 'Avenida Real 456, Ciudad', '+56987654321', '1985-08-30', 'ana.martinez@example.com', '$2a$12$GWOR7AZ1f3fgGChHy995Zu3fAQduz.vUVsUVqmwoUbhZjdtRRGBNm', 'Active');
+('Carlos', 'Gomez', '123456789012', 'Masculino', 'Calle Ficticia 123, Ciudad', '+56912345678', '1990-05-15', 'carlos.gomez@example.com', '$2a$12$GWOR7AZ1f3fgGChHy995Zu3fAQduz.vUVsUVqmwoUbhZjdtRRGBNm', 'Active', 'Yes'),
+('Ana', 'Martinez', '987654321098', 'Femenino', 'Avenida Real 456, Ciudad', '+56987654321', '1985-08-30', 'ana.martinez@example.com', '$2a$12$GWOR7AZ1f3fgGChHy995Zu3fAQduz.vUVsUVqmwoUbhZjdtRRGBNm', 'Active', 'Yes');
 
 
 -- Insertar datos de ejemplo en la tabla Company

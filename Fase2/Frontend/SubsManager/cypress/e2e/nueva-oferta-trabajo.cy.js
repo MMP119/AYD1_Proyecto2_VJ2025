@@ -1,7 +1,7 @@
-describe('Login de Usuario', () => {
+describe('nueva oferta de trabajo', () => {
   it('Login session', () => {
     cy.visit('http://localhost:5173/')
-    cy.get('#email').type('contact@techsolutions.com')
+    cy.get('#email').type('contact@techinnovators.com')
     cy.get('#password').type('test')
     cy.get('.space-y-4 > .w-full').click()
     cy.get('[href="/company/joboffers"]').click()
@@ -20,6 +20,6 @@ describe('Login de Usuario', () => {
     cy.get('[placeholder="Edad Mínima"]').type('18')
     cy.get('[placeholder="Edad Máxima"]').type('70')
     cy.get('.mt-4').click()
-
+    cy.contains('Vacante publicada.')
     })
 })
