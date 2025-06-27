@@ -84,6 +84,40 @@ El sistema debe validar que las contraseñas cumplan con los criterios de seguri
 
 El sistema debe almacenar todas las contraseñas de forma encriptada en la base de datos.
 
+## Funcionalidades de Filtrado y Búsqueda
+### Filtros avanzados para usuarios
+
+El sistema debe permitir filtrar ofertas por fecha de publicación
+El sistema debe permitir filtrar ofertas por lugar de trabajo
+El sistema debe permitir filtrar ofertas por jornada laboral
+El sistema debe permitir filtrar ofertas por modalidad de trabajo
+
+### Filtros para empresas
+
+El sistema debe permitir a las empresas filtrar sus ofertas por fecha de publicación
+El sistema debe permitir filtrar por jornada laboral
+El sistema debe permitir filtrar por modalidad de trabajo
+
+## Sistema de Calificaciones
+### Calificación de empresas
+
+El sistema debe permitir calificar empresas de 0 a 5 estrellas
+El sistema debe permitir agregar descripción a la calificación
+El sistema debe permitir calificar solo procesos como finalista o finalizados
+
+## Visualización de calificaciones
+
+El sistema debe mostrar calificaciones de empresas a usuarios
+El sistema debe mostrar nombre del usuario calificador y puesto referenciado
+El administrador debe poder ver reporte de calificaciones por empresa
+
+### Reportes adicionales del administrador
+
+El sistema debe generar reporte de empresas con más solicitudes publicadas
+El sistema debe generar reporte de categorías de empleo más buscadas
+El sistema debe generar al menos 3 reportes adicionales diferentes a Fase 1
+El sistema debe permitir exportar reportes en formato PDF
+
 # Requerimientos No Funcionales
 
 ## Seguridad de Autenticación
@@ -109,3 +143,22 @@ El sistema debe ser capaz de enviar correos electrónicos de forma automática y
 ## Almacenamiento de Datos
 
 Toda la información debe almacenarse en una base de datos relacional.
+
+
+## Disponibilidad
+
+El sistema debe estar disponible 99% del tiempo
+El envío de correos debe tener mecanismo de reintento en caso de fallo
+Los reportes deben poder generarse en cualquier momento
+
+## Escalabilidad
+
+El sistema debe soportar múltiples filtros simultáneos sin degradación
+La generación de reportes debe ser eficiente con grandes volúmenes de datos
+El sistema de calificaciones debe escalar con el crecimiento de usuarios
+
+## Compatibilidad
+
+Soporte para archivos PDF únicamente para CVs
+Compatibilidad con principales navegadores web
+Soporte para visualización en dispositivos móviles
