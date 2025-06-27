@@ -1,4 +1,5 @@
 # Modelo E-R
 
 
-![Modelo Entidad-Relación](imgs/ModeloFisicoDB.png)
+![Modelo Entidad-Relación](imgs/ModeloER.png)
+![Modelo Entidad-Relación](imgs/ModeloER2.png)
