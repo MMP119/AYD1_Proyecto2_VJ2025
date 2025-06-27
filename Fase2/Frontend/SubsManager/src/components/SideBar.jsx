@@ -15,7 +15,7 @@ export default function Sidebar() {
         { path: "/admin/reports", label: "Reportes" },
         // { path: "/admin/editprofilecompany", label: "Editar Perfil de Empresa" },
         // { path: "/admin/viewprofilecompany", label: "Perfil Empresa" },
-        { path: "/admin/downloaderport", label: "Reportes" },
+        { path: "/admin/downloaderport", label: "Descargar Reportes" },
         { path: "/admin/reportusercompany", label: "Reporte Usuario Empresa" },
         { path: "/admin/reportcompanyuser", label: "Reporte Empresa Usuario" },
       ]
