@@ -61,12 +61,25 @@ Desde Login, pulsar “Regístrate” para elegir perfil:
 
 ![imagen](imgs/manualUsuario/ofertaTrabajo2.png)
 
-2. **Mis Postulaciones**  
+2. **Empresas**  
+   - Se listan todas la empresas registradas.
+   - Puede ver ofertas activas de dichas empresas.  
+   - Si se encuentra con un proceso de Finalista o bien en proceso finalizado, podrá calificar o bien, reportar a la empresa.  
+
+![imagen](imgs/manualUsuario/Empresas.png)
+
+3. **Mis Postulaciones**  
    - Tabla con trabajos aplicados  
    - Columnas: Trabajo, Empresa, Ubicación, Fecha aplicación, Última actualización, Estado, Acción  
    - Botón **Eliminar** para cancelar postulación  
 
 ![imagen](imgs/manualUsuario/misPostulaciones.png)
+
+4. **Perfil**  
+   - Se visualizan todos los datos del usuario.  
+   - Podrá actualizar los datos del usuario.    
+
+![imagen](imgs/manualUsuario/perfilUsuario.png)
 
 ---
 
@@ -80,21 +93,36 @@ Desde Login, pulsar “Regístrate” para elegir perfil:
    - Tabla de postulaciones recibidas  
    - Ver detalle de cada aplicación (datos del candidato y enlace al CV)  
    - Botones para cambiar estado: CV visto, Finalista, No apto  
+   - Si se encuentra en estado de "Proceso Finalizado" podrá reportar al usuario.
 
 ![imagen](imgs/manualUsuario/atenderAplicacion.png)
 
-3. **Ofertas de Trabajo**  
+3. **Crear Ofertas de Trabajo**  
    - Formulario con campos: Nombre del puesto, Ubicación, Salario, Tipo de contrato, Jornada, Modalidad, Descripción, Educación mínima, Años de experiencia, Idiomas, Rango de edad  
    - Botón **Publicar Vacante**  
 
 ![imagen](imgs/manualUsuario/ofertasTrabajoEmpresa.png)
 
-4. **Historial**  
+4. **Historial Ofertas de Trabajo**  
    - Tabla con vacantes pasadas  
    - Columnas: Nombre del puesto, Estado, Fecha de publicación  
+   - Así mismo, la empresa cuenta con un botón para finalizar el proceso totalmente y enviar un email a todas las personas que han participado, este email indica que el proceso se ha cerrado y no se han seleccionado.
 
 ![imagen](imgs/manualUsuario/historialEmpresa.png)
 
+6. **Perfil**  
+   - Se visualizan todos los datos de la empresa.  
+   - Podrá actualizar los datos de la empresa. 
+
+![imagen](imgs/manualUsuario/perfilEmpresa.png)
+
+
+7. **Modificar/Gestionar Ofertas de Empleo**  
+   - La empresa podrá filtrar sus ofertas de empleo de distintas maneras.
+   - Se visualizan todas las ofetas de empleo que ha creado la empresa.
+   - La empresa puede modificar sus ofertas de empleo, ESTO SOLO PUEDE REALIZARSE UNA VEZ.
+
+![imagen](imgs/manualUsuario/gestionarEmpresa.png)
 ---
 
 ### 3.3 Administrador
@@ -104,7 +132,7 @@ Desde Login, pulsar “Regístrate” para elegir perfil:
 
     ![imagen](imgs/manualUsuario/2fa.png)
 
-2. **Aprobación de Empresas**  
+2. **Empresas Pendientes**  
    - Tabla de empresas pendientes  
    - Botones **Aceptar** / **Rechazar** para cada fila  
    
@@ -125,8 +153,22 @@ Desde Login, pulsar “Regístrate” para elegir perfil:
 5. **Reportes**  
    - Gráfico de Barras: empresas con más publicaciones  
    - Gráfico de Pastel: categorías más solicitadas  
+   - El administrador cuenta con un panel adicional donde podrá descargar 3 reportes adicionales a los que se muestran en el portal.
    
    ![imagen](imgs/manualUsuario/reportes.png)
+
+6. **Reporte Usuario Empresa**  
+   - Se muestra una tabla con las distintas empresas reportadas, así como su motivo y fecha del reporte.
+   - El administrador cuenta con una serie de botones para rechazar el reporte o bien dar de baja a la empresa.
+   
+   ![imagen](imgs/manualUsuario/reporteUsuarioEmpresa.png)
+
+
+7. **Reporte Empresa Usuario**  
+   - Se muestra una tabla con los distintos usuarios reportados, así como su motivo y fecha del reporte.
+   - El administrador cuenta con una serie de botones para rechazar el reporte o bien dar de baja al usuario.
+   
+   ![imagen](imgs/manualUsuario/reporteEmpresaUsuario.png)
 
 ---
 
