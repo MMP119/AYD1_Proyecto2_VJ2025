@@ -65,8 +65,9 @@ async def decide_company(request: Request, CompanyId: int, data: Decision):
                 raise HTTPException(404, detail="Empresa no encontrada")
 
             photo = company.get("InstallationPhotoPath")
-            if not photo:
-                raise HTTPException(404, detail="Fotografía de la empresa no encontrada")
+            # if not photo:
+            #     print("DEBUG: No se encontró la foto de la empresa.")
+            #     raise HTTPException(404, detail="Fotografía de la empresa no encontrada")
 
             # 2) Si está pendiente, actualizamos a approved/rejected
             if company["State"] == "pending":
@@ -91,6 +92,7 @@ async def decide_company(request: Request, CompanyId: int, data: Decision):
         })
     finally:
         pool.release(conn)
+    
 
 
 @router.get("/companies/approved", response_model=List[dict]) #Lista todas las empresas con state='approved'.
@@ -99,7 +101,7 @@ async def approved_companies(request: Request):
     try:
         async with conn.cursor(aiomysql.DictCursor) as cur:
             await cur.execute("""
-                SELECT CompanyId, CompanyName, NIT, Address, Phone, LineOfBusiness, Email
+                SELECT *
                 FROM Company
                 WHERE State = 'approved'
             """)
