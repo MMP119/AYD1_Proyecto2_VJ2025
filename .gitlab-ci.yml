@@ -18,15 +18,34 @@ build_image_prod:
   only:
     - test
 
+e2e_test_prod:
+  stage: test
+  tags:
+    - prod
+  script:
+    - echo "Running E2E tests"
+    - cp "$ENV_PROD" Fase2/.env.prod
+    - cd Fase2
+    - docker compose -f docker-compose.prod.yaml stop
+    - docker compose -f docker-compose.prod.yaml up \
+      --abort-on-container-exit \
+      --exit-code-from e2e-test \
+      db-test api-test e2e-test
+
 test_unitarias:
   stage: test
   tags:
     - prod
   script:
     - echo "Running unit tests"
+    - cp "$ENV_PROD" Fase2/.env.prod
     - cd Fase2
     - docker compose -f docker-compose.prod.yaml stop
-    - docker compose -f docker-compose.prod.yaml up --build --abort-on-container-exit --exit-code-from api-test db-test api-test
+    - docker compose -f docker-compose.prod.yaml up \
+      --abort-on-container-exit \
+      --exit-code-from api-test \
+      db-test api-test
+
   only:
     - test
 
@@ -40,6 +59,6 @@ deploy_prod:
     - cp "$ENV_PROD" Fase2/.env.prod
     - cd Fase2
     - docker compose -f docker-compose.prod.yaml rm -f
-    - docker compose -f docker-compose.prod.yaml up -d
+    - docker compose -f docker-compose.prod.yaml up -d api frontend
   only:
     - test
