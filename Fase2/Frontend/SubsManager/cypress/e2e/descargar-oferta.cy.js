@@ -1,4 +1,4 @@
-describe('Login de Usuario', () => {
+describe('Descargar oferta trabajo', () => {
   it('Login session', () => {
     cy.visit('http://localhost:5173/')
     cy.get('#email').type('carlos.gomez@example.com')
