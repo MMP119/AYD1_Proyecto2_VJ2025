@@ -88,7 +88,7 @@ export default function AppRoutes() {
                 }
             />
 
-            <Route
+            {/* <Route
                 path="/admin/editprofilecompany"
                 element={
                     <ProtectedRoute role="admin">
@@ -104,7 +104,7 @@ export default function AppRoutes() {
                         <ViewProfileCompany />
                     </ProtectedRoute>
                 }
-            />
+            /> */}
 
             <Route
                 path="/admin/downloaderport"

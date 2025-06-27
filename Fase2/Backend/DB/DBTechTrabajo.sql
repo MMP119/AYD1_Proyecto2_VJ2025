@@ -193,10 +193,10 @@ VALUES
 
 
 -- Insertar datos de ejemplo en la tabla Company
-INSERT INTO `Company` (CompanyName, NIT, Address, Phone, LineOfBusiness, Email, PasswordHash, State)
+INSERT INTO `Company` (CompanyName, NIT, Address, Phone, LineOfBusiness, Email, PasswordHash, State, IsEmailVerified)
 VALUES 
-('Tech Innovators', '9876543210987', 'Calle Innovadora 789, Silicon Valley', '+123456789', 'Software Development', 'contact@techinnovators.com', '$2a$12$GWOR7AZ1f3fgGChHy995Zu3fAQduz.vUVsUVqmwoUbhZjdtRRGBNm', 'approved'),
-('Global Solutions', '1234567890123', 'Avenida Empresarial 123, Ciudad', '+1987654321', 'Consulting', 'contact@globalsolutions.com', '$2a$12$GWOR7AZ1f3fgGChHy995Zu3fAQduz.vUVsUVqmwoUbhZjdtRRGBNm', 'pending');
+('Tech Innovators', '9876543210987', 'Calle Innovadora 789, Silicon Valley', '+123456789', 'Software Development', 'contact@techinnovators.com', '$2a$12$GWOR7AZ1f3fgGChHy995Zu3fAQduz.vUVsUVqmwoUbhZjdtRRGBNm', 'approved', 'Yes'),
+('Global Solutions', '1234567890123', 'Avenida Empresarial 123, Ciudad', '+1987654321', 'Consulting', 'contact@globalsolutions.com', '$2a$12$GWOR7AZ1f3fgGChHy995Zu3fAQduz.vUVsUVqmwoUbhZjdtRRGBNm', 'pending', 'Yes');
 
 
 -- Insertar datos de ejemplo en la tabla administrator

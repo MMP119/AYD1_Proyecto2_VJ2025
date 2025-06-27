@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import DashboardLayout from "../../components/DashboardLayout";
 import url_fetch from '../../enviroment';
 
-function CompanyActionsMenu({ company, onDeactivate, onShowRating, disabled }) {
+function CompanyActionsMenu({ company, onDeactivate, onShowRating, onEdit, disabled }) {
   const [open, setOpen] = useState(false);
   const menuRef = useRef(null);
 
@@ -34,6 +34,13 @@ function CompanyActionsMenu({ company, onDeactivate, onShowRating, disabled }) {
             disabled={disabled}
           >
             Ver rating
+          </button>
+          <button
+            className="block w-full text-left px-4 py-2 hover:bg-blue-200 text-blue-700"
+            onClick={() => { setOpen(false); onEdit(company); }}
+            disabled={disabled}
+          >
+            Editar
           </button>
           <button
             className="block w-full text-left px-4 py-2 hover:bg-red-100 text-red-700"
@@ -101,6 +108,90 @@ function StarRating({ value, max = 5 }) {
   return <span>{stars}</span>;
 }
 
+function CompanyEditModal({ open, onClose, company, onSave, loading }) {
+  const [form, setForm] = useState(company || {});
+
+  useEffect(() => {
+    setForm(company || {});
+  }, [company]);
+
+  if (!open || !company) return null;
+
+  const handleChange = e => {
+    setForm({ ...form, [e.target.name]: e.target.value });
+  };
+
+  const handleSubmit = e => {
+    e.preventDefault();
+    onSave(form);
+  };
+
+  // Construir la URL de la foto si existe
+  const photoUrl = form.InstallationPhotoPath
+    ? `${url_fetch}/${form.InstallationPhotoPath}`
+    : null;
+
+  // Formatear fecha de registro
+  const fechaRegistro = form.RegistrationDate
+    ? new Date(form.RegistrationDate).toLocaleString()
+    : "No disponible";
+
+  return (
+    <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+      <div className="bg-white p-6 rounded shadow-lg w-full max-w-lg">
+        <h2 className="text-xl font-bold mb-4">Editar Empresa</h2>
+        {photoUrl && (
+          <div className="flex flex-col items-center mb-4">
+            <img
+              src={photoUrl}
+              alt="Foto de instalaciones"
+              className="w-40 h-40 object-cover rounded border mb-2"
+            />
+            <span className="text-sm text-gray-600">Foto de instalaciones</span>
+          </div>
+        )}
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <label className="block text-sm font-semibold">Nombre de la empresa</label>
+            <input name="CompanyName" value={form.CompanyName || ""} onChange={handleChange} className="w-full border p-2 rounded" placeholder="Nombre" />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold">NIT</label>
+            <input name="NIT" value={form.NIT || ""} onChange={handleChange} className="w-full border p-2 rounded" placeholder="NIT" />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold">Dirección</label>
+            <input name="Address" value={form.Address || ""} onChange={handleChange} className="w-full border p-2 rounded" placeholder="Dirección" />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold">Teléfono</label>
+            <input name="Phone" value={form.Phone || ""} onChange={handleChange} className="w-full border p-2 rounded" placeholder="Teléfono" />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold">Giro</label>
+            <input name="LineOfBusiness" value={form.LineOfBusiness || ""} onChange={handleChange} className="w-full border p-2 rounded" placeholder="Giro" />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold">Correo</label>
+            <input readOnly name="Email" value={form.Email || ""} className="w-full border p-2 rounded bg-gray-100" placeholder="Correo" />
+          </div>
+          <div>
+            <label className="block text-sm font-semibold">Fecha de registro</label>
+            <input readOnly value={fechaRegistro} className="w-full border p-2 rounded bg-gray-100" />
+          </div>
+          {/* Agrega más campos si lo necesitas */}
+          <div className="flex justify-end gap-2 mt-4">
+            <button type="button" onClick={onClose} className="px-3 py-1 rounded bg-gray-300 hover:bg-gray-400">Cancelar</button>
+            <button type="submit" disabled={loading} className="px-3 py-1 rounded bg-blue-600 text-white hover:bg-blue-700">
+              {loading ? "Guardando..." : "Guardar"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
 export default function ApprovedCompanies() {
   const [companies, setCompanies] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -110,6 +201,11 @@ export default function ApprovedCompanies() {
   const [ratingLoading, setRatingLoading] = useState(false);
   const [ratingError, setRatingError] = useState("");
   const [ratingData, setRatingData] = useState(null);
+
+  // Para edición
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editCompany, setEditCompany] = useState(null);
+  const [editLoading, setEditLoading] = useState(false);
 
   useEffect(() => {
     async function fetchApproved() {
@@ -169,6 +265,36 @@ export default function ApprovedCompanies() {
     }
   };
 
+  const handleEdit = (company) => {
+    setEditCompany(company);
+    setEditModalOpen(true);
+  };
+
+  const handleSaveEdit = async (updatedData) => {
+    setEditLoading(true);
+    try {
+      const formData = new FormData();
+      for (const key in updatedData) {
+        formData.append(key, updatedData[key]);
+      }
+      const res = await fetch(`${url_fetch}/companies/${updatedData.CompanyId}`, {
+        method: "PUT",
+        body: formData,
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setCompanies(prev => prev.map(c => c.CompanyId === updated.CompanyId ? updated : c));
+        setEditModalOpen(false);
+      } else {
+        alert("Error al guardar los cambios.");
+      }
+    } catch {
+      alert("Error de red al guardar los cambios.");
+    } finally {
+      setEditLoading(false);
+    }
+  };
+
   return (
     <DashboardLayout>
       <h1 className="text-2xl font-bold mb-4">Empresas Aprobadas</h1>
@@ -206,6 +332,7 @@ export default function ApprovedCompanies() {
                     company={company}
                     onDeactivate={handleDeactivate}
                     onShowRating={handleShowRating}
+                    onEdit={handleEdit}
                     disabled={processingId === company.CompanyId}
                   />
                 </td>
@@ -220,6 +347,13 @@ export default function ApprovedCompanies() {
         ratingData={ratingData}
         loading={ratingLoading}
         error={ratingError}
+      />
+      <CompanyEditModal
+        open={editModalOpen}
+        onClose={() => setEditModalOpen(false)}
+        company={editCompany}
+        onSave={handleSaveEdit}
+        loading={editLoading}
       />
     </DashboardLayout>
   );
