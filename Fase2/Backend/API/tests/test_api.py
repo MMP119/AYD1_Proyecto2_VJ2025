@@ -206,7 +206,7 @@ def test_rating_and_reporting_with_seeded_data(client):
     # 4) report/check → False
     res = client.get("/users/1/companies/1/report/check")
     assert res.status_code == 200
-    assert res.json() == {"exists": True}
+    assert res.json() == {"exists": False}
 
     # 5) reportar empresa
     report_payload = {"category": "ética", "reason": "Mala experiencia en entrevista"}
