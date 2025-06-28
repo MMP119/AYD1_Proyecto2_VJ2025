@@ -2,6 +2,8 @@
 
 [Documentación Fase 1](/Fase1/Doc/)
 
+[Documentación Fase 2](/Fase2/Doc/)
+
 ## Equipo de Desarrollo
 
 |        **Nombre**         | **Carnet** |
