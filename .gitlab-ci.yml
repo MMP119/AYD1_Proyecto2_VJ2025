@@ -1,0 +1,61 @@
+stages:
+  - build
+  - test-unitarias
+  # - test-e2e
+  - deploy
+
+build_image_prod:
+  stage: build
+  tags:
+    - prod
+  script:
+    - echo "Building Docker images"
+    - cp "$ENV_PROD" Fase2/.env.prod
+    - cd Fase2
+    - echo "Creando carpeta Data en el servidor" 
+    - mkdir -p $HOME/AYD/Data 
+    - docker compose -f docker-compose.prod.yaml down || true
+    - docker compose -f docker-compose.prod.yaml build
+  only:
+    - /^release\/.*$/
+
+test_unitarias:
+  stage: test-unitarias
+  tags:
+    - prod
+  script:
+    - echo "Running unit tests"
+    - cp "$ENV_PROD" Fase2/.env.prod
+    - cd Fase2
+    - echo "Running unit tests for API"
+    - docker compose -f docker-compose.prod.yaml stop
+    - docker compose -f docker-compose.prod.yaml up --abort-on-container-exit --exit-code-from api-test  db-test api-test
+  only:
+    - /^release\/.*$/
+
+# test_e2e:
+#   stage: test-e2e
+#   tags:
+#     - prod
+#   script:
+#     - echo "Running E2E tests"
+#     - cp "$ENV_PROD" Fase2/.env.prod
+#     - cd Fase2
+#     - echo "Running unit tests for E2E"
+#     - docker compose -f docker-compose.prod.yaml stop
+#     - docker compose -f docker-compose.prod.yaml up --abort-on-container-exit --exit-code-from e2e-test db-test api e2e-test
+#   only:
+#     - test
+
+deploy_prod:
+  stage: deploy
+  tags:
+    - prod
+  script:
+    - echo "Starting deployment to development environment"
+    - cp "$ENV_PROD" Fase2/.env.prod
+    - cd Fase2
+    - docker compose -f docker-compose.prod.yaml rm -f
+    - docker compose -f docker-compose.prod.yaml up -d api frontend
+  only:
+    - main

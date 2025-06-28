@@ -1,0 +1,65 @@
+services:
+  db-test:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: analisis1-2025  
+      MYSQL_DATABASE: TechTrabajo 
+      TZ: America/Guatemala 
+    ports:
+      - "3306:3306"  
+    volumes:
+      - ./Backend/DB/DBTechTrabajo.sql:/docker-entrypoint-initdb.d/init.sql:Z
+    healthcheck:
+      test: ["CMD", "mysql", "-h", "localhost", "-uroot", "-panalisis1-2025", "-e", "SELECT 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - ayd-net2
+
+  api-test:
+    build:
+      context: ./Backend/API
+      dockerfile: Dockerfile.prod
+    command: ["pytest", "-v"]
+    networks:
+      - ayd-net2
+    depends_on:
+      db-test:
+        condition: service_healthy
+
+  # e2e-test:
+  #   build:
+  #     context: ./Frontend/SubsManager
+  #     dockerfile: Dockerfile.e2e
+  #   command: ["npx", "cypress", "run"]
+  #   depends_on:
+  #     api-test:
+  #       condition: service_started  
+  #   networks:
+  #     - ayd-net2
+
+  api:
+    build:
+      context: ./Backend/API
+      dockerfile: Dockerfile.prod
+    env_file:
+      - .env.prod
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "8000:8000"  
+    volumes:
+      - ~/$HOME/AYD/Data:/app/Data
+
+  frontend:
+    build:
+      context: ./Frontend/SubsManager
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"  # Mapea el puerto 3000 del contenedor al puerto 3000 de la máquina local
+
+networks:
+  ayd-net2:
+    driver: bridge
+  
