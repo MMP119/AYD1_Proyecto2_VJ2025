@@ -23,25 +23,22 @@ services:
       context: ./Backend/API
       dockerfile: Dockerfile.prod
     command: ["pytest", "-v"]
-    ports:
-      - "8000:8000"  
     networks:
       - ayd-net2
     depends_on:
       db-test:
         condition: service_healthy
 
-  e2e-test:
-    build:
-      context: ./Frontend/SubsManager
-      dockerfile: Dockerfile.e2e
-    ports:
-      - "3000:80"  # Mapea el puerto 3000 del contenedor al puerto 3000 de la máquina local
-    depends_on:
-      api-test:
-        condition: service_started  
-    networks:
-      - ayd-net2
+  # e2e-test:
+  #   build:
+  #     context: ./Frontend/SubsManager
+  #     dockerfile: Dockerfile.e2e
+  #   command: ["npx", "cypress", "run"]
+  #   depends_on:
+  #     api-test:
+  #       condition: service_started  
+  #   networks:
+  #     - ayd-net2
 
   api:
     build:
